@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14112a">
+<title>Kopfkino</title>
+<style>
+:root{
+  --bg:#14112a; --bg2:#1d1940; --card:#251f4f; --line:#3a3270;
+  --text:#ece9ff; --muted:#a49ccf; --accent:#ffb86b; --accent2:#8c7bff; --ok:#6be3a4;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100%}
+body{background:radial-gradient(ellipse at top,#2a2160 0%,var(--bg) 60%) fixed;padding-bottom:90px}
+.wrap{max-width:620px;margin:0 auto;padding:20px 16px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:26px;letter-spacing:.5px}
+h1 span{color:var(--accent)}
+h2{font-size:19px;margin:22px 0 10px}
+h3{font-size:16px;margin-bottom:6px}
+p{line-height:1.55;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.phase-tag{display:inline-block;font-size:12px;padding:4px 10px;border-radius:99px;background:var(--bg2);color:var(--accent);margin-bottom:8px}
+.big{font-size:22px;font-weight:700;margin-bottom:6px;color:var(--text)}
+button{font:inherit;border:none;cursor:pointer;border-radius:14px}
+.btn{background:var(--accent);color:#231a05;font-weight:700;padding:15px 20px;width:100%;font-size:17px}
+.btn.sec{background:var(--bg2);color:var(--text);border:1px solid var(--line);font-weight:600}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--accent)}
+.stat small{color:var(--muted);font-size:12px}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.day{aspect-ratio:1;border-radius:12px;background:var(--bg2);border:1px solid var(--line);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:16px}
+.day small{font-size:10px;font-weight:400;color:var(--muted)}
+.day.done{background:#1f4a3a;border-color:var(--ok)}
+.day.next{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.phase-head{margin:16px 0 8px;font-size:14px;color:var(--accent2);font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(20,17,42,.96);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom));backdrop-filter:blur(10px);z-index:5}
+nav button{background:none;color:var(--muted);font-size:12px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:22px}
+nav button.on{color:var(--accent)}
+.view{display:none}.view.on{display:block}
+label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
+select,input[type=range],textarea{width:100%}
+select,textarea{background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+input[type=range]{accent-color:var(--accent)}
+.val{float:right;color:var(--text)}
+/* Session */
+#session{position:fixed;inset:0;background:#07060f;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px 24px;text-align:center}
+#session.on{display:flex}
+#orb{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd7a3,#ff9e4a 40%,#5b3dd6 100%);filter:blur(1px);animation:breathe 8s ease-in-out infinite;margin-bottom:40px;opacity:.85}
+@keyframes breathe{0%,100%{transform:scale(.8);opacity:.55}50%{transform:scale(1.08);opacity:.95}}
+#sText{font-size:21px;line-height:1.5;max-width:520px;min-height:130px;color:#ddd8ff;transition:opacity .6s}
+#sTitle{color:var(--accent);font-size:14px;margin-bottom:14px;letter-spacing:1px;text-transform:uppercase}
+#sBar{width:100%;max-width:420px;height:4px;background:#221d44;border-radius:4px;margin:30px 0 24px;overflow:hidden}
+#sBar div{height:100%;width:0;background:var(--accent);transition:width .5s}
+#session .row{width:100%;max-width:420px}
+#session.dim #sText{opacity:.25}
+/* Modal */
+#rate{position:fixed;inset:0;background:rgba(5,4,12,.85);z-index:30;display:none;align-items:center;justify-content:center;padding:16px}
+#rate.on{display:flex}
+#rate .card{width:100%;max-width:480px}
+.stars{display:flex;gap:8px;margin:12px 0}
+.stars button{flex:1;padding:14px 0;background:var(--bg2);border:1px solid var(--line);color:var(--text);font-size:18px;font-weight:700}
+.stars button.sel{background:var(--accent);color:#231a05}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:110px;margin-top:10px}
+.bars div{flex:1;background:var(--accent2);border-radius:5px 5px 0 0;min-height:4px;position:relative}
+.bars div span{position:absolute;bottom:-18px;left:0;right:0;font-size:10px;color:var(--muted);text-align:center}
+.log{border-top:1px solid var(--line);padding:12px 0}
+.log:first-child{border-top:none}
+.log b{color:var(--text)}
+.tip{margin-bottom:14px}
+.tip b{color:var(--accent)}
+.toggle{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.toggle input{width:22px;height:22px;accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Kopf<span>kino</span></h1>
+    <small id="dateLbl" style="color:var(--muted)"></small>
+  </header>
+
+  <!-- HEUTE -->
+  <section id="v-heute" class="view on">
+    <div class="stats">
+      <div class="stat"><b id="stDone">0</b><small>von 30 Tagen</small></div>
+      <div class="stat"><b id="stStreak">0</b><small>Tage in Folge</small></div>
+      <div class="stat"><b id="stAvg">–</b><small>Ø Lebendigkeit</small></div>
+    </div>
+    <div class="card" id="todayCard"></div>
+    <div class="card">
+      <h3>Freies Training</h3>
+      <p>Eine zufällige Übung aus Gegenständen, Orten oder Szenen. Gut für zwischendurch.</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn sec" onclick="startRandom()">🎲 Zufallsübung</button>
+        <button class="btn sec" onclick="startQuick()">⚡ 3-Min-Sprint</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>So holst du am meisten raus</h3>
+      <p>Jeden Tag ungefähr zur selben Zeit, Kopfhörer auf, Augen zu. Lieber 8 Minuten täglich als eine Stunde am Sonntag. Nach jeder Übung bewertest du, wie lebendig die Bilder waren – so siehst du deinen Fortschritt.</p>
+    </div>
+  </section>
+
+  <!-- PROGRAMM -->
+  <section id="v-programm" class="view">
+    <h2>30-Tage-Programm</h2>
+    <p>Vier Stufen: erst Gegenstände, dann Orte, dann Bewegung und Szenen, zum Schluss deine eigenen Zukunftsbilder. Jeder Tag ist jederzeit spielbar.</p>
+    <div id="dayGrid"></div>
+  </section>
+
+  <!-- VERLAUF -->
+  <section id="v-verlauf" class="view">
+    <h2>Dein Fortschritt</h2>
+    <div class="card">
+      <h3>Lebendigkeit der letzten Übungen</h3>
+      <div class="bars" id="bars"></div>
+      <div style="height:18px"></div>
+    </div>
+    <h2>Notizen</h2>
+    <div class="card" id="logList"></div>
+    <button class="btn sec" onclick="resetAll()">Fortschritt zurücksetzen</button>
+  </section>
+
+  <!-- MEHR -->
+  <section id="v-mehr" class="view">
+    <h2>Einstellungen</h2>
+    <div class="card">
+      <label>Stimme</label>
+      <select id="setVoice"></select>
+      <label>Sprechtempo <span class="val" id="rateVal"></span></label>
+      <input type="range" id="setRate" min="0.7" max="1.2" step="0.05">
+      <label>Pausenlänge <span class="val" id="pauseVal"></span></label>
+      <input type="range" id="setPause" min="0.5" max="2" step="0.1">
+      <p class="hint">Längere Pausen = mehr Zeit, um die Bilder aufzubauen. Später im Programm lohnt es sich, die Pausen zu verlängern.</p>
+      <label>Hintergrundklang</label>
+      <select id="setSound">
+        <option value="aus">Aus</option>
+        <option value="regen">Sanfter Regen</option>
+        <option value="meer">Meeresrauschen</option>
+        <option value="theta">Theta-Ton (6 Hz, Kopfhörer)</option>
+      </select>
+      <label>Lautstärke Klang <span class="val" id="volVal"></span></label>
+      <input type="range" id="setVol" min="0" max="1" step="0.05">
+      <div class="toggle"><span>Text während der Übung abdunkeln</span><input type="checkbox" id="setDim"></div>
+      <div style="height:14px"></div>
+      <button class="btn sec" onclick="testVoice()">🔊 Stimme testen</button>
+    </div>
+
+    <h2>Tipps fürs Visualisieren</h2>
+    <div class="card">
+      <div class="tip"><b>Alle Sinne.</b> <p>Nicht nur sehen – riechen, hören, fühlen, schmecken. Jeder zusätzliche Sinn macht das Bild stabiler.</p></div>
+      <div class="tip"><b>Details statt Gesamtbild.</b> <p>Wenn das Bild verschwimmt, geh auf ein Detail: eine Kante, eine Farbe, eine Spiegelung. Von dort baust du wieder auf.</p></div>
+      <div class="tip"><b>Nicht erzwingen.</b> <p>Bilder kommen bei manchen eher als Gefühl oder Wissen. Das ist normal und wird mit Übung klarer.</p></div>
+      <div class="tip"><b>Bewegung rein.</b> <p>Bewegte Bilder halten das Gehirn wach. Dreh Gegenstände, geh herum, wechsle die Perspektive.</p></div>
+      <div class="tip"><b>Gefühl ist der Motor.</b> <p>Bei Zukunftsbildern zählt das Gefühl mehr als die Dinge. Wie fühlt es sich an, dort zu sein?</p></div>
+      <div class="tip"><b>Kontrastieren.</b> <p>Stell dir nicht nur das Ziel vor, sondern auch das Hindernis und wie du es meisterst. Das macht aus einem Tagtraum einen Plan.</p></div>
+      <div class="tip"><b>Danach kurz notieren.</b> <p>Ein Satz reicht. Das Aufschreiben verankert das Erlebte und zeigt dir später, wie weit du gekommen bist.</p></div>
+    </div>
+  </section>
+</div>
+
+<nav>
+  <button class="on" data-v="heute"><span>🎬</span>Heute</button>
+  <button data-v="programm"><span>🗓️</span>Programm</button>
+  <button data-v="verlauf"><span>📈</span>Verlauf</button>
+  <button data-v="mehr"><span>⚙️</span>Mehr</button>
+</nav>
+
+<!-- Session -->
+<div id="session">
+  <div id="orb"></div>
+  <div id="sTitle"></div>
+  <div id="sText"></div>
+  <div id="sBar"><div></div></div>
+  <div class="row">
+    <button class="btn sec" id="sPause" onclick="togglePause()">Pause</button>
+    <button class="btn sec" onclick="stopSession(true)">Beenden</button>
+  </div>
+</div>
+
+<!-- Bewertung -->
+<div id="rate">
+  <div class="card">
+    <h3 id="rateTitle">Wie lebendig waren deine Bilder?</h3>
+    <p>1 = kaum etwas, 5 = fast wie echt</p>
+    <div class="stars" id="stars"></div>
+    <label>Was hast du erlebt? (optional)</label>
+    <textarea id="rateNote" placeholder="z. B. Der Duft war sehr klar, die Farbe hat geflackert …"></textarea>
+    <div style="height:12px"></div>
+    <button class="btn" onclick="saveRating()">Speichern</button>
+  </div>
+</div>
+
+<script>
+// ---------- Inhalte ----------
+const PHASES = {
+  1:"Stufe 1 · Gegenstände",
+  2:"Stufe 2 · Orte",
+  3:"Stufe 3 · Bewegung & Szenen",
+  4:"Stufe 4 · Zukunftsbilder"
+};
+
+const DAYS = [
+ // Stufe 1
+ {t:"Der Apfel",ph:1,s:[
+  ["Stell dir einen roten Apfel vor, der vor dir auf dem Tisch liegt.",8],
+  ["Wie groß ist er? Gibt es hellere und dunklere Stellen auf der Schale?",10],
+  ["Nimm ihn in die Hand. Spür das Gewicht und die glatte, kühle Schale.",10],
+  ["Dreh ihn langsam. Entdecke den Stiel, vielleicht ein kleines Blatt.",10],
+  ["Führ ihn zur Nase. Wie riecht er?",8],
+  ["Beiß hinein. Hör das Knacken. Schmeck den süß-säuerlichen Saft.",12],
+  ["Schau dir die Bissstelle an: das helle Fruchtfleisch, die feinen Tröpfchen.",10]]},
+ {t:"Die warme Tasse",ph:1,s:[
+  ["Vor dir steht eine Tasse mit einem warmen Getränk. Welche Farbe hat die Tasse?",8],
+  ["Sieh den Dampf aufsteigen. Wie er sich kringelt und verschwindet.",10],
+  ["Leg beide Hände um die Tasse. Spür die Wärme in deinen Handflächen.",10],
+  ["Riech daran. Kaffee, Tee, Kakao – was ist es?",8],
+  ["Nimm einen kleinen Schluck. Spür die Wärme, die sich im Bauch ausbreitet.",12],
+  ["Stell die Tasse ab und betrachte ein Detail: den Henkel, einen Fleck, ein Muster.",10]]},
+ {t:"Der Schlüsselbund",ph:1,s:[
+  ["Stell dir deinen eigenen Schlüsselbund vor.",8],
+  ["Wie viele Schlüssel hängen daran? Welche Farben haben sie?",10],
+  ["Nimm ihn in die Hand. Spür das kühle Metall und das Gewicht.",10],
+  ["Schüttel ihn leicht. Hör das Klimpern.",8],
+  ["Nimm einen Schlüssel zwischen die Finger. Fühl die Zacken mit dem Daumen.",10],
+  ["Gibt es einen Anhänger? Betrachte ihn ganz genau.",10]]},
+ {t:"Die Zitrone",ph:1,s:[
+  ["Vor dir liegt eine leuchtend gelbe Zitrone.",8],
+  ["Schau ganz nah heran: die kleinen Poren in der Schale.",10],
+  ["Nimm ein Messer und schneide sie in der Mitte durch. Spür den Widerstand.",10],
+  ["Sieh den Saft austreten. Die Fruchtkammern glänzen.",10],
+  ["Riech daran. Frisch, sauer, intensiv.",8],
+  ["Leck einmal kurz an der Schnittfläche. Merkst du, wie dein Mund reagiert?",12]]},
+ {t:"Die Kerze",ph:1,s:[
+  ["In einem dunklen Raum steht eine brennende Kerze.",8],
+  ["Schau in die Flamme. Unten blau, dann gelb, oben fast weiß.",10],
+  ["Die Flamme flackert leicht. Schatten tanzen an der Wand.",10],
+  ["Halte deine Hand mit Abstand darüber. Spür die Wärme.",10],
+  ["Sieh, wie sich am Rand flüssiges Wachs sammelt.",10],
+  ["Puste die Kerze aus. Sieh den dünnen Rauchfaden und riech ihn.",12]]},
+ {t:"Formen & Farben",ph:1,s:[
+  ["Stell dir einen blauen Würfel vor, der vor dir in der Luft schwebt.",8],
+  ["Lass ihn sich langsam drehen. Sieh alle Seiten.",10],
+  ["Jetzt färbt er sich rot. Ganz langsam, von einer Ecke aus.",10],
+  ["Lass ihn wachsen, bis er so groß ist wie ein Tisch.",10],
+  ["Jetzt schrumpft er auf die Größe eines Würfelzuckers.",10],
+  ["Verwandle ihn in eine Kugel. Welche Farbe möchtest du ihr geben?",10],
+  ["Lass die Kugel auf deiner Handfläche landen. Ist sie schwer oder leicht?",10]]},
+ {t:"Dein Lieblingsgegenstand",ph:1,s:[
+  ["Wähle einen Gegenstand, der dir etwas bedeutet.",10],
+  ["Stell ihn dir vor, so genau du kannst. Form, Farbe, Größe.",12],
+  ["Nimm ihn in die Hand. Wie fühlt er sich an?",10],
+  ["Macht er ein Geräusch? Hat er einen Geruch?",10],
+  ["Woher hast du ihn? Lass die Erinnerung kurz aufsteigen.",12],
+  ["Welches Gefühl löst er in dir aus? Spür es im Körper.",12]]},
+ // Stufe 2
+ {t:"Deine Küche",ph:2,s:[
+  ["Du stehst in deiner Küche. Wo genau stehst du?",8],
+  ["Wie fällt das Licht herein? Ist es Tag oder Abend?",10],
+  ["Geh zum Kühlschrank und öffne ihn. Spür die kalte Luft. Was siehst du?",12],
+  ["Schließ ihn wieder. Hör das Geräusch der Tür.",8],
+  ["Dreh den Wasserhahn auf. Hör das Wasser, halte die Finger darunter.",12],
+  ["Schau dich um: Welche drei Gegenstände fallen dir zuerst auf?",12]]},
+ {t:"Rundgang durch deine Wohnung",ph:2,s:[
+  ["Du stehst vor deiner Wohnungstür. Steck den Schlüssel ins Schloss.",8],
+  ["Öffne die Tür. Was siehst du als Erstes?",10],
+  ["Geh langsam weiter. Spür den Boden unter deinen Füßen.",10],
+  ["Betritt jedes Zimmer nacheinander. Nimm dir in jedem einen Moment.",20],
+  ["Welche Farben, welche Gerüche, welche Geräusche gibt es?",12],
+  ["Bleib im Raum stehen, in dem du dich am wohlsten fühlst.",12]]},
+ {t:"Wald nach dem Regen",ph:2,s:[
+  ["Du gehst auf einem weichen Waldweg. Es hat gerade geregnet.",8],
+  ["Atme ein. Erde, nasses Holz, frisches Grün.",10],
+  ["Von den Blättern tropft es. Hör jeden einzelnen Tropfen.",10],
+  ["Sonnenlicht bricht durch die Baumkronen und lässt die Tropfen glitzern.",12],
+  ["Berühre einen Baumstamm. Die Rinde ist rau und feucht.",10],
+  ["Sieh moosbedeckte Steine am Wegrand. Leg deine Hand darauf.",12]]},
+ {t:"Am Strand",ph:2,s:[
+  ["Du gehst barfuß über warmen Sand.",8],
+  ["Spür, wie er zwischen deinen Zehen nachgibt.",10],
+  ["Vor dir das Meer. Wellen rollen heran und ziehen sich zurück.",12],
+  ["Ein leichter Wind, Salz auf den Lippen.",10],
+  ["Geh ins Wasser, bis zu den Knöcheln. Kühl und erfrischend.",12],
+  ["Schau zum Horizont. Wo Himmel und Meer sich treffen.",12]]},
+ {t:"Ein Ort aus deiner Kindheit",ph:2,s:[
+  ["Geh zurück an einen Ort aus deiner Kindheit. Ein Zimmer, ein Garten, ein Spielplatz.",12],
+  ["Wie hoch ist alles aus der Sicht eines Kindes?",10],
+  ["Welche Farben siehst du? Welche Tapete, welcher Boden?",12],
+  ["Gibt es einen typischen Geruch dort?",10],
+  ["Welche Geräusche hörst du? Stimmen, Vögel, ein Radio?",12],
+  ["Welches Gefühl hattest du an diesem Ort?",12]]},
+ {t:"Auf dem Gipfel",ph:2,s:[
+  ["Du gehst die letzten Meter eines Bergpfads hinauf. Deine Beine sind schwer.",8],
+  ["Du atmest tief, die Luft ist kühl und klar.",10],
+  ["Jetzt bist du oben. Der Blick öffnet sich in alle Richtungen.",12],
+  ["Täler, Wälder, kleine Dörfer, weit unter dir.",12],
+  ["Spür den Wind auf deinem Gesicht.",10],
+  ["Setz dich auf einen Felsen und genieße die Weite.",12]]},
+ {t:"Dein Fantasieort",ph:2,s:[
+  ["Heute erfindest du einen Ort, den es nicht gibt.",10],
+  ["Vielleicht eine schwebende Insel, eine Stadt aus Glas, ein Haus im Baum.",12],
+  ["Wie ist das Licht dort? Welche Farbe hat der Himmel?",12],
+  ["Was hörst du? Was riechst du?",12],
+  ["Geh herum und entdecke etwas Überraschendes.",15],
+  ["Gib diesem Ort einen Namen. Du kannst jederzeit zurückkehren.",12]]},
+ // Stufe 3
+ {t:"Ball werfen",ph:3,s:[
+  ["Du hältst einen Tennisball in der Hand. Spür den Filz.",8],
+  ["Hol aus und wirf ihn gegen eine Wand.",8],
+  ["Folge der Flugbahn mit den Augen. Hör den Aufprall.",10],
+  ["Er springt zurück. Fang ihn. Spür den kleinen Stoß in der Hand.",10],
+  ["Wiederhole es, schneller und schneller, in deinem eigenen Rhythmus.",15],
+  ["Jetzt alles in Zeitlupe. Jede Drehung des Balls.",15]]},
+ {t:"Dein Lieblingsessen kochen",ph:3,s:[
+  ["Du stehst am Herd und kochst dein Lieblingsessen.",8],
+  ["Leg die Zutaten bereit. Schau sie dir nacheinander an.",12],
+  ["Schneide etwas. Hör das Messer auf dem Brett.",10],
+  ["Gib es in die heiße Pfanne. Das Zischen, der aufsteigende Duft.",12],
+  ["Rühr um. Sieh, wie sich die Farben verändern.",10],
+  ["Probier einen Löffel. Wie schmeckt es?",12]]},
+ {t:"Spaziergang durch die Stadt",ph:3,s:[
+  ["Du gehst durch eine belebte Straße.",8],
+  ["Menschen kommen dir entgegen. Schau in ein paar Gesichter.",10],
+  ["Hör die Geräusche: Schritte, Stimmen, ein Fahrrad klingelt.",10],
+  ["Bleib vor einem Schaufenster stehen. Was liegt darin?",12],
+  ["Aus einem Café duftet es nach Kaffee und frischem Gebäck.",10],
+  ["Setz dich hinein. Beobachte das Treiben durch die Scheibe.",12]]},
+ {t:"Musik machen",ph:3,s:[
+  ["Du hältst ein Instrument in den Händen. Welches?",8],
+  ["Spür das Material, das Gewicht, wie es sich an dich schmiegt.",10],
+  ["Spiel einen ersten Ton. Hör ihn, spür die Vibration.",10],
+  ["Spiel ein Stück, das du kennst. Sieh deine Finger dabei.",20],
+  ["Stell dir vor, du spielst vor Publikum. Wie reagieren die Leute?",15],
+  ["Der letzte Ton klingt aus. Stille. Dann Applaus.",12]]},
+ {t:"Perspektivwechsel",ph:3,s:[
+  ["Du sitzt in deinem Zimmer. Sieh es aus deinen Augen.",8],
+  ["Jetzt schwebst du nach oben unter die Decke. Schau herab auf dich selbst.",12],
+  ["Steig weiter, durchs Dach, hoch über dein Haus.",12],
+  ["Sieh deine Straße, dein Viertel, deine Stadt von oben.",12],
+  ["Flieg wie ein Vogel über die Landschaft. Spür den Wind.",15],
+  ["Kehr langsam zurück, bis du wieder in deinem Körper sitzt.",12]]},
+ {t:"Die Welt umbauen",ph:3,s:[
+  ["Du stehst in einem Raum, den du gut kennst.",8],
+  ["Färbe die Wände in einer Farbe, die du nie wählen würdest.",10],
+  ["Lass es im Raum leise schneien. Spür die Flocken.",12],
+  ["Schalte die Schwerkraft aus. Alles beginnt zu schweben, auch du.",12],
+  ["Verwandle eine Wand in einen Wasserfall.",12],
+  ["Was würdest du noch ändern? Du hast völlige Freiheit.",15],
+  ["Bring alles zurück in den Normalzustand.",10]]},
+ {t:"Zeitlupe & Zeitraffer",ph:3,s:[
+  ["Ein Wassertropfen löst sich von einem Wasserhahn.",8],
+  ["Sieh ihn in extremer Zeitlupe fallen. Wie er sich formt.",12],
+  ["Er trifft auf die Wasseroberfläche. Eine kleine Krone entsteht.",12],
+  ["Jetzt Zeitraffer: Ein Samenkorn in der Erde.",8],
+  ["Es keimt, treibt aus, wächst zu einer Pflanze.",12],
+  ["Eine Knospe öffnet sich zu einer Blüte. Welche Farbe hat sie?",12]]},
+ // Stufe 4
+ {t:"Ein ganz normaler Tag",ph:4,s:[
+  ["Stell dir einen ganz normalen Tag in deinem Wunschleben vor, in ein paar Jahren.",10],
+  ["Du wachst auf. Wo bist du? Wie sieht das Zimmer aus?",12],
+  ["Wie fühlst du dich beim Aufstehen?",12],
+  ["Was machst du am Vormittag? Womit verbringst du deine Zeit?",15],
+  ["Mit wem sprichst du heute? Wer ist um dich?",15],
+  ["Am Abend: Was macht diesen Tag für dich gut?",15]]},
+ {t:"Freiheit spüren",ph:4,s:[
+  ["Stell dir einen Morgen vor, an dem Geld keine Sorge mehr ist.",10],
+  ["Nicht die Dinge sind wichtig, sondern das Gefühl. Wo spürst du es im Körper?",15],
+  ["Was machst du mit deiner Zeit, jetzt, wo du frei wählen kannst?",15],
+  ["Wem tust du etwas Gutes?",12],
+  ["Wie gehst du anders durch den Tag als heute?",15],
+  ["Halte dieses Gefühl einen Moment fest. Merk dir, wie es sich anfühlt.",15]]},
+ {t:"Dein Zukunfts-Ich",ph:4,s:[
+  ["Du gehst einen Weg entlang. Vor dir sitzt jemand auf einer Bank.",10],
+  ["Es bist du, in fünf Jahren.",10],
+  ["Wie sieht dieses Ich aus? Haltung, Kleidung, Ausstrahlung?",15],
+  ["Setz dich dazu. Frag: Was war der wichtigste Schritt?",15],
+  ["Hör auf die Antwort. Lass sie einfach kommen.",15],
+  ["Bedank dich. Was nimmst du mit?",12]]},
+ {t:"Das Hindernis erkennen",ph:4,s:[
+  ["Denk an einen Wunsch, der dir gerade wichtig ist. Klein oder groß.",12],
+  ["Stell dir das beste Ergebnis vor. Lebendig, mit allen Sinnen.",15],
+  ["Und jetzt die ehrliche Frage: Was in dir hält dich davon ab?",12],
+  ["Eine Gewohnheit, ein Gedanke, eine Angst? Lass es auftauchen.",15],
+  ["Sieh die Situation, in der dieses Hindernis typischerweise auftritt.",15],
+  ["Betrachte sie ohne Urteil. Gut, dass du sie jetzt kennst.",12]]},
+ {t:"Wenn – dann",ph:4,s:[
+  ["Hol dir das Hindernis von gestern zurück. Oder ein neues.",10],
+  ["Überleg: Was könntest du tun, wenn es auftaucht?",15],
+  ["Form einen Satz: Wenn dieses Hindernis kommt, dann tue ich …",15],
+  ["Spiel die Szene im Kopf durch. Das Hindernis taucht auf.",12],
+  ["Und du handelst genau so, wie du es dir vorgenommen hast.",15],
+  ["Wiederhole die Szene noch zweimal. Jedes Mal etwas leichter.",20]]},
+ {t:"Die Ideenwerkstatt",ph:4,s:[
+  ["Du betrittst eine Werkstatt. Hier liegen Ideen als Gegenstände herum.",10],
+  ["Manche leuchten, manche sind staubig, manche halb fertig.",12],
+  ["Nimm eine in die Hand. Wie sieht sie aus? Was bedeutet sie?",15],
+  ["Nimm eine zweite. Halte beide nebeneinander.",12],
+  ["Füg sie zusammen. Was entsteht Neues daraus?",15],
+  ["Stell das neue Ding auf die Werkbank. Gib ihm einen Namen.",12]]},
+ {t:"Den Erfolg feiern",ph:4,s:[
+  ["Ein Ziel, das dir wichtig ist, ist erreicht.",10],
+  ["Wo bist du in dem Moment, in dem es dir klar wird?",12],
+  ["Wer ist bei dir? Sieh die Gesichter.",12],
+  ["Was sagst du? Was sagen die anderen?",12],
+  ["Spür den Stolz. Wo im Körper sitzt er?",15],
+  ["Denk kurz zurück an den Weg. Was hat dich durchgebracht?",15]]},
+ {t:"Der erste Schritt",ph:4,s:[
+  ["Was wäre ein winziger erster Schritt zu deinem Wunsch? Etwas für morgen.",15],
+  ["Sieh dich morgen. Zu welcher Uhrzeit, an welchem Ort?",12],
+  ["Du tust diesen Schritt. Ganz konkret, Bewegung für Bewegung.",15],
+  ["Vielleicht kommt ein Widerstand. Du machst trotzdem weiter.",12],
+  ["Spür, wie es sich anfühlt, es getan zu haben.",12],
+  ["Merk dir dieses Bild für morgen.",10]]},
+ {t:"Dein Kopfkino",ph:4,s:[
+  ["Heute ist die große Vorstellung. Du kombinierst alles, was du gelernt hast.",10],
+  ["Wähle einen Ort, real oder erfunden. Bau ihn mit allen Sinnen auf.",15],
+  ["Bring Bewegung hinein. Du gehst, greifst, hörst.",15],
+  ["Jetzt die Zukunft: Ein Moment aus dem Leben, das du dir wünschst.",15],
+  ["Spür das Gefühl. Halte es.",15],
+  ["Sieh auch das Hindernis und wie du es meisterst.",15],
+  ["Lass die Szene langsam ausblenden, wie am Ende eines Films.",12]]}
+];
+
+const INTRO = [
+ ["Mach es dir bequem und schließ die Augen.",4],
+ ["Atme tief durch die Nase ein … und langsam durch den Mund aus.",6],
+ ["Noch einmal. Ein … und aus.",6],
+ ["Lass deinen Körper schwer werden. Wir beginnen.",4]
+];
+const OUTRO = [
+ ["Lass das Bild langsam verblassen.",5],
+ ["Atme noch einmal tief ein … und aus.",5],
+ ["Beweg sanft Finger und Füße. Und wenn du bereit bist, öffne die Augen.",3]
+];
+
+// ---------- Speicher ----------
+function load(){
+  try{ const d=JSON.parse(localStorage.getItem("kopfkino")||"null"); if(d) return d; }catch(e){}
+  return {done:{},log:[],settings:{rate:0.92,pause:1,sound:"regen",vol:0.35,voice:"",dim:false}};
+}
+let S = load();
+function save(){ try{ localStorage.setItem("kopfkino",JSON.stringify(S)); }catch(e){} }
+
+// ---------- Navigation ----------
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
+  document.getElementById("v-"+b.dataset.v).classList.add("on");
+  render(); window.scrollTo(0,0);
+});
+
+// ---------- Render ----------
+function nextDay(){ for(let i=0;i<DAYS.length;i++) if(!S.done[i]) return i; return -1; }
+function todayStr(d=new Date()){ return d.toISOString().slice(0,10); }
+function streak(){
+  const days=new Set(S.log.map(l=>l.date)); let n=0; const d=new Date();
+  if(!days.has(todayStr(d))) d.setDate(d.getDate()-1);
+  while(days.has(todayStr(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function render(){
+  document.getElementById("dateLbl").textContent=new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+  const doneCount=Object.keys(S.done).length;
+  document.getElementById("stDone").textContent=doneCount;
+  document.getElementById("stStreak").textContent=streak();
+  const r=S.log.slice(-7).map(l=>l.rating);
+  document.getElementById("stAvg").textContent=r.length?(r.reduce((a,b)=>a+b,0)/r.length).toFixed(1):"–";
+
+  const n=nextDay(), tc=document.getElementById("todayCard");
+  if(n<0){
+    tc.innerHTML=`<div class="phase-tag">Programm abgeschlossen 🎉</div><div class="big">Alle 30 Tage geschafft</div><p>Wiederhole deine Lieblingstage oder nutze das freie Training. Vergleich deine Lebendigkeit mit Woche 1 im Verlauf.</p>`;
+  }else{
+    const d=DAYS[n];
+    const doneToday=S.log.some(l=>l.date===todayStr()&&l.day!=null);
+    tc.innerHTML=`<div class="phase-tag">${PHASES[d.ph]}</div>
+      <div class="big">Tag ${n+1}: ${d.t}</div>
+      <p>ca. ${estMin(d)} Minuten · Kopfhörer empfohlen</p>
+      ${doneToday?'<p style="color:var(--ok);margin-top:8px">✓ Heute schon geübt. Weiter geht es gern auch morgen.</p>':''}
+      <div style="height:14px"></div>
+      <button class="btn" onclick="startDay(${n})">▶ Übung starten</button>`;
+  }
+
+  // Programm
+  let html="";
+  for(const ph of [1,2,3,4]){
+    html+=`<div class="phase-head">${PHASES[ph]}</div><div class="days">`;
+    DAYS.forEach((d,i)=>{ if(d.ph!==ph) return;
+      html+=`<button class="day ${S.done[i]?'done':''} ${i===n?'next':''}" onclick="startDay(${i})" title="${d.t}">${i+1}<small>${S.done[i]?'★'+S.done[i].rating:''}</small></button>`;
+    });
+    html+=`</div>`;
+  }
+  html+=`<div class="card" style="margin-top:16px"><h3>Übersicht</h3>${DAYS.map((d,i)=>`<p style="margin:4px 0">${i+1}. ${d.t}</p>`).join("")}</div>`;
+  document.getElementById("dayGrid").innerHTML=html;
+
+  // Verlauf
+  const last=S.log.slice(-14);
+  document.getElementById("bars").innerHTML=last.length?last.map(l=>`<div style="height:${l.rating*20}%"><span>${l.day!=null?l.day+1:'F'}</span></div>`).join(""):'<p>Noch keine Übungen.</p>';
+  const notes=S.log.slice().reverse();
+  document.getElementById("logList").innerHTML=notes.length?notes.map(l=>`<div class="log"><b>${new Date(l.date).toLocaleDateString("de-DE")} · ${l.title}</b> · ${"★".repeat(l.rating)}${l.note?`<p style="margin-top:4px">${esc(l.note)}</p>`:''}</div>`).join(""):'<p>Hier erscheinen deine Notizen nach den Übungen.</p>';
+}
+function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function estMin(d){ const all=[...INTRO,...d.s,...OUTRO]; const sec=all.reduce((a,[t,p])=>a+t.length/13+p*S.settings.pause,0); return Math.max(3,Math.round(sec/60)); }
+
+// ---------- Stimme ----------
+let voices=[];
+function loadVoices(){
+  voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith("de"));
+  const sel=document.getElementById("setVoice");
+  sel.innerHTML=voices.length?voices.map(v=>`<option value="${v.name}">${v.name}</option>`).join(""):'<option value="">Standardstimme</option>';
+  if(S.settings.voice && voices.some(v=>v.name===S.settings.voice)) sel.value=S.settings.voice;
+  else if(voices.length){ const pref=voices.find(v=>/anna|petra|helena|marlene|google/i.test(v.name))||voices[0]; sel.value=pref.name; S.settings.voice=pref.name; }
+}
+if("speechSynthesis" in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+
+function speak(text,cb){
+  if(!("speechSynthesis" in window)){ setTimeout(cb,text.length*70); return; }
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang="de-DE"; u.rate=S.settings.rate; u.pitch=1;
+  const v=voices.find(v=>v.name===S.settings.voice); if(v) u.voice=v;
+  let fired=false; const fin=()=>{ if(fired) return; fired=true; clearTimeout(safety); cb(); };
+  const safety=setTimeout(fin, text.length*110/S.settings.rate+4000);
+  u.onend=fin; u.onerror=fin;
+  speechSynthesis.speak(u);
+}
+function testVoice(){ speak("Hallo. Ich begleite dich durch dein Kopfkino.",()=>{}); }
+
+// ---------- Hintergrundklang ----------
+let actx=null, master=null, nodes=[];
+function startSound(){
+  stopSound();
+  if(S.settings.sound==="aus") return;
+  actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state==="suspended") actx.resume();
+  master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
+  master.gain.linearRampToValueAtTime(S.settings.vol*0.5, actx.currentTime+4);
+  const noise=()=>{ const len=actx.sampleRate*4, buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0); let last=0;
+    for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.5; }
+    const s=actx.createBufferSource(); s.buffer=buf; s.loop=true; return s; };
+  if(S.settings.sound==="regen"){
+    const n=noise(), f=actx.createBiquadFilter(); f.type="highpass"; f.frequency.value=400;
+    const w=actx.createBufferSource(); const len=actx.sampleRate*2, b=actx.createBuffer(1,len,actx.sampleRate), d=b.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*0.25; w.buffer=b; w.loop=true;
+    const f2=actx.createBiquadFilter(); f2.type="lowpass"; f2.frequency.value=3000;
+    n.connect(f).connect(master); w.connect(f2).connect(master); n.start(); w.start(); nodes.push(n,w);
+  }else if(S.settings.sound==="meer"){
+    const n=noise(), f=actx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=600;
+    const g=actx.createGain(); g.gain.value=0.6;
+    const lfo=actx.createOscillator(), lg=actx.createGain(); lfo.frequency.value=0.09; lg.gain.value=0.5;
+    lfo.connect(lg).connect(g.gain); n.connect(f).connect(g).connect(master); n.start(); lfo.start(); nodes.push(n,lfo);
+  }else if(S.settings.sound==="theta"){
+    const mk=(fr,pan)=>{ const o=actx.createOscillator(); o.frequency.value=fr; const p=actx.createStereoPanner(); p.pan.value=pan; const g=actx.createGain(); g.gain.value=0.25; o.connect(g).connect(p).connect(master); o.start(); nodes.push(o); };
+    mk(200,-1); mk(206,1);
+  }
+}
+function stopSound(){
+  if(master&&actx){ const m=master; m.gain.cancelScheduledValues(actx.currentTime); m.gain.setValueAtTime(m.gain.value,actx.currentTime); m.gain.linearRampToValueAtTime(0,actx.currentTime+1.5);
+    const old=nodes; setTimeout(()=>{ old.forEach(n=>{try{n.stop()}catch(e){}}); try{m.disconnect()}catch(e){} },1700); }
+  nodes=[]; master=null;
+}
+
+// ---------- Session ----------
+let sess=null, wakeLock=null;
+async function lockScreen(){ try{ wakeLock=await navigator.wakeLock?.request("screen"); }catch(e){} }
+function startDay(i){ const d=DAYS[i]; run({day:i,title:`Tag ${i+1}: ${d.t}`,steps:[...INTRO,...d.s,...OUTRO]}); }
+function startRandom(){ const pool=DAYS.slice(0,21); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:[...INTRO,...pool[i].s,...OUTRO]}); }
+function startQuick(){
+  const objs=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
+  const o=objs[Math.floor(Math.random()*objs.length)];
+  run({day:null,title:"3-Min-Sprint",steps:[
+    ["Augen zu. Ein tiefer Atemzug.",4],
+    [`Stell dir ${o} vor.`,8],
+    ["Farbe, Form, Größe. So genau wie möglich.",12],
+    ["Jetzt ein Geräusch dazu. Und ein Geruch.",12],
+    ["Bring Bewegung hinein. Lass etwas passieren.",15],
+    ["Verändere eine Sache völlig überraschend.",15],
+    ["Und loslassen. Augen auf.",2]]});
+}
+function run(o){
+  sess={...o,i:0,paused:false,timer:null};
+  document.getElementById("sTitle").textContent=o.title;
+  document.getElementById("sText").textContent="";
+  document.getElementById("sPause").textContent="Pause";
+  document.getElementById("session").classList.toggle("dim",!!S.settings.dim);
+  document.getElementById("session").classList.add("on");
+  startSound(); lockScreen();
+  // iOS: Sprachausgabe muss direkt durch den Tipp freigeschaltet werden
+  if("speechSynthesis" in window){ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); }
+  setTimeout(step,1500);
+}
+function step(){
+  if(!sess||sess.paused) return;
+  if(sess.i>=sess.steps.length){ finish(); return; }
+  const [t,p]=sess.steps[sess.i];
+  document.getElementById("sText").textContent=t;
+  document.querySelector("#sBar div").style.width=((sess.i+1)/sess.steps.length*100)+"%";
+  const my=sess;
+  speak(t,()=>{ if(sess!==my) return; my.timer=setTimeout(()=>{ if(sess!==my) return; my.i++; step(); }, p*1000*S.settings.pause); });
+}
+function togglePause(){
+  if(!sess) return;
+  sess.paused=!sess.paused;
+  document.getElementById("sPause").textContent=sess.paused?"Weiter":"Pause";
+  if(sess.paused){ clearTimeout(sess.timer); speechSynthesis.cancel(); if(actx) actx.suspend(); }
+  else{ if(actx) actx.resume(); step(); }
+}
+function stopSession(early){
+  if(sess) clearTimeout(sess.timer);
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  stopSound();
+  try{ wakeLock?.release(); }catch(e){}
+  document.getElementById("session").classList.remove("on");
+  if(early) sess=null;
+}
+let pending=null, rating=0;
+function finish(){
+  pending={day:sess.day,title:sess.title}; stopSession(false); sess=null;
+  rating=0; document.getElementById("rateNote").value="";
+  document.getElementById("stars").innerHTML=[1,2,3,4,5].map(n=>`<button onclick="pick(${n})">${n}</button>`).join("");
+  document.getElementById("rate").classList.add("on");
+}
+function pick(n){ rating=n; document.querySelectorAll("#stars button").forEach((b,i)=>b.classList.toggle("sel",i<n)); }
+function saveRating(){
+  if(!rating){ alert("Bitte eine Zahl von 1 bis 5 wählen."); return; }
+  const note=document.getElementById("rateNote").value.trim();
+  S.log.push({date:todayStr(),day:pending.day,title:pending.title,rating,note});
+  if(pending.day!=null) S.done[pending.day]={rating,date:todayStr()};
+  save(); document.getElementById("rate").classList.remove("on"); render();
+}
+function resetAll(){ if(confirm("Wirklich den gesamten Fortschritt und alle Notizen löschen?")){ S.done={}; S.log=[]; save(); render(); } }
+
+// ---------- Einstellungen ----------
+function bindSettings(){
+  const st=S.settings;
+  const r=document.getElementById("setRate"), p=document.getElementById("setPause"), so=document.getElementById("setSound"), vo=document.getElementById("setVol"), dim=document.getElementById("setDim"), vc=document.getElementById("setVoice");
+  r.value=st.rate; p.value=st.pause; so.value=st.sound; vo.value=st.vol; dim.checked=st.dim;
+  const upd=()=>{ document.getElementById("rateVal").textContent=Math.round(st.rate*100)+" %"; document.getElementById("pauseVal").textContent=st.pause.toFixed(1)+"×"; document.getElementById("volVal").textContent=Math.round(st.vol*100)+" %"; };
+  r.oninput=()=>{st.rate=+r.value;upd();save();};
+  p.oninput=()=>{st.pause=+p.value;upd();save();render();};
+  vo.oninput=()=>{st.vol=+vo.value;upd();save();};
+  so.onchange=()=>{st.sound=so.value;save();};
+  dim.onchange=()=>{st.dim=dim.checked;save();};
+  vc.onchange=()=>{st.voice=vc.value;save();};
+  upd();
+}
+bindSettings(); render();
+</script>
+</body>
+</html>
