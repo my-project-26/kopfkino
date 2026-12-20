@@ -138,9 +138,13 @@ input[type=range]{accent-color:var(--accent)}
       <select id="setVoice"></select>
       <label>Sprechtempo <span class="val" id="rateVal"></span></label>
       <input type="range" id="setRate" min="0.7" max="1.2" step="0.05">
-      <label>Pausenlänge <span class="val" id="pauseVal"></span></label>
-      <input type="range" id="setPause" min="0.5" max="2" step="0.1">
-      <p class="hint">Längere Pausen = mehr Zeit, um die Bilder aufzubauen. Später im Programm lohnt es sich, die Pausen zu verlängern.</p>
+      <label>Übungsdauer</label>
+      <select id="setDur">
+        <option value="5">ca. 5 Minuten</option>
+        <option value="10">ca. 10 Minuten</option>
+        <option value="15">ca. 15 Minuten</option>
+      </select>
+      <p class="hint">Die Pausen zwischen den Anweisungen passen sich automatisch an, damit jede Übung ungefähr so lange dauert.</p>
       <label>Hintergrundklang</label>
       <select id="setSound">
         <option value="aus">Aus</option>
@@ -431,23 +435,50 @@ const DAYS = [
 ];
 
 const INTRO = [
- ["Mach es dir bequem und schließ die Augen.",4],
- ["Atme tief durch die Nase ein … und langsam durch den Mund aus.",6],
- ["Noch einmal. Ein … und aus.",6],
- ["Lass deinen Körper schwer werden. Wir beginnen.",4]
+ ["Mach es dir bequem, im Sitzen oder Liegen, und schließ die Augen.",5],
+ ["Atme tief durch die Nase ein … und langsam durch den Mund aus.",7],
+ ["Noch einmal. Ein … und lang aus.",7],
+ ["Und ein drittes Mal. Mit jedem Ausatmen wirst du ruhiger.",7],
+ ["Spür deine Füße. Lass sie schwer werden.",6],
+ ["Deine Beine, dein Bauch, dein Rücken. Alles darf locker werden.",7],
+ ["Deine Schultern sinken nach unten. Deine Hände liegen entspannt.",7],
+ ["Dein Gesicht wird weich. Die Stirn, die Augen, der Kiefer.",7],
+ ["Hinter deinen geschlossenen Augen öffnet sich eine Leinwand. Dein Kopfkino beginnt.",5]
+];
+const DEEPEN = [
+ ["Geh jetzt noch einmal an den Anfang deiner Szene zurück und bau sie neu auf.",12],
+ ["Mach die Farben kräftiger, als wären sie frisch gemalt.",10],
+ ["Zoom ganz nah an ein Detail heran. Was entdeckst du, das dir vorher nicht aufgefallen ist?",12],
+ ["Hör genau hin. Welches leise Geräusch gibt es hier noch?",10],
+ ["Spür die Temperatur der Luft auf deiner Haut.",10],
+ ["Halte jetzt das ganze Bild ruhig vor deinem inneren Auge. Atme einfach und bleib dabei.",15],
+ ["Wenn das Bild verschwimmt, ist das in Ordnung. Hol dir ein Detail zurück und bau von dort wieder auf.",12]
 ];
 const OUTRO = [
- ["Lass das Bild langsam verblassen.",5],
- ["Atme noch einmal tief ein … und aus.",5],
+ ["Lass das Bild jetzt langsam verblassen, wie am Ende eines Films.",6],
+ ["Nimm ein Gefühl aus dieser Übung mit in deinen Tag.",6],
+ ["Atme noch einmal tief ein … und aus.",6],
+ ["Spür wieder den Boden oder die Unterlage unter dir.",5],
  ["Beweg sanft Finger und Füße. Und wenn du bereit bist, öffne die Augen.",3]
 ];
+// Pausen so strecken, dass die Übung die gewählte Dauer erreicht
+function buildSession(core){
+  const steps=[...INTRO,...core,...DEEPEN,...OUTRO];
+  const cps=12*S.settings.rate;
+  const speech=steps.reduce((a,[t])=>a+t.length/cps+0.6,0);
+  const pauses=steps.reduce((a,[,p])=>a+p,0);
+  const target=(S.settings.dur||10)*60;
+  const f=Math.min(5,Math.max(0.6,(target-speech)/pauses));
+  return steps.map(([t,p])=>[t,Math.round(p*f*10)/10]);
+}
 
 // ---------- Speicher ----------
 function load(){
   try{ const d=JSON.parse(localStorage.getItem("kopfkino")||"null"); if(d) return d; }catch(e){}
-  return {done:{},log:[],settings:{rate:0.92,pause:1,sound:"regen",vol:0.35,voice:"",dim:false}};
+  return {done:{},log:[],settings:{rate:0.92,dur:10,sound:"regen",vol:0.35,voice:"",dim:false}};
 }
 let S = load();
+if(!S.settings.dur) S.settings.dur=10;
 function save(){ try{ localStorage.setItem("kopfkino",JSON.stringify(S)); }catch(e){} }
 
 // ---------- Navigation ----------
@@ -509,7 +540,7 @@ function render(){
   document.getElementById("logList").innerHTML=notes.length?notes.map(l=>`<div class="log"><b>${new Date(l.date).toLocaleDateString("de-DE")} · ${l.title}</b> · ${"★".repeat(l.rating)}${l.note?`<p style="margin-top:4px">${esc(l.note)}</p>`:''}</div>`).join(""):'<p>Hier erscheinen deine Notizen nach den Übungen.</p>';
 }
 function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function estMin(d){ const all=[...INTRO,...d.s,...OUTRO]; const sec=all.reduce((a,[t,p])=>a+t.length/13+p*S.settings.pause,0); return Math.max(3,Math.round(sec/60)); }
+function estMin(d){ const all=buildSession(d.s); const sec=all.reduce((a,[t,p])=>a+t.length/(12*S.settings.rate)+0.6+p,0); return Math.max(3,Math.round(sec/60)); }
 
 // ---------- Stimme ----------
 let voices=[];
@@ -572,8 +603,8 @@ function stopSound(){
 // ---------- Session ----------
 let sess=null, wakeLock=null;
 async function lockScreen(){ try{ wakeLock=await navigator.wakeLock?.request("screen"); }catch(e){} }
-function startDay(i){ const d=DAYS[i]; run({day:i,title:`Tag ${i+1}: ${d.t}`,steps:[...INTRO,...d.s,...OUTRO]}); }
-function startRandom(){ const pool=DAYS.slice(0,21); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:[...INTRO,...pool[i].s,...OUTRO]}); }
+function startDay(i){ const d=DAYS[i]; run({day:i,title:`Tag ${i+1}: ${d.t}`,steps:buildSession(d.s)}); }
+function startRandom(){ const pool=DAYS.slice(0,21); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s)}); }
 function startQuick(){
   const objs=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
   const o=objs[Math.floor(Math.random()*objs.length)];
@@ -605,7 +636,7 @@ function step(){
   document.getElementById("sText").textContent=t;
   document.querySelector("#sBar div").style.width=((sess.i+1)/sess.steps.length*100)+"%";
   const my=sess;
-  speak(t,()=>{ if(sess!==my) return; my.timer=setTimeout(()=>{ if(sess!==my) return; my.i++; step(); }, p*1000*S.settings.pause); });
+  speak(t,()=>{ if(sess!==my) return; my.timer=setTimeout(()=>{ if(sess!==my) return; my.i++; step(); }, p*1000); });
 }
 function togglePause(){
   if(!sess) return;
@@ -642,11 +673,11 @@ function resetAll(){ if(confirm("Wirklich den gesamten Fortschritt und alle Noti
 // ---------- Einstellungen ----------
 function bindSettings(){
   const st=S.settings;
-  const r=document.getElementById("setRate"), p=document.getElementById("setPause"), so=document.getElementById("setSound"), vo=document.getElementById("setVol"), dim=document.getElementById("setDim"), vc=document.getElementById("setVoice");
-  r.value=st.rate; p.value=st.pause; so.value=st.sound; vo.value=st.vol; dim.checked=st.dim;
-  const upd=()=>{ document.getElementById("rateVal").textContent=Math.round(st.rate*100)+" %"; document.getElementById("pauseVal").textContent=st.pause.toFixed(1)+"×"; document.getElementById("volVal").textContent=Math.round(st.vol*100)+" %"; };
+  const r=document.getElementById("setRate"), du=document.getElementById("setDur"), so=document.getElementById("setSound"), vo=document.getElementById("setVol"), dim=document.getElementById("setDim"), vc=document.getElementById("setVoice");
+  r.value=st.rate; du.value=String(st.dur); so.value=st.sound; vo.value=st.vol; dim.checked=st.dim;
+  const upd=()=>{ document.getElementById("rateVal").textContent=Math.round(st.rate*100)+" %"; document.getElementById("volVal").textContent=Math.round(st.vol*100)+" %"; };
   r.oninput=()=>{st.rate=+r.value;upd();save();};
-  p.oninput=()=>{st.pause=+p.value;upd();save();render();};
+  du.onchange=()=>{st.dur=+du.value;save();render();};
   vo.oninput=()=>{st.vol=+vo.value;upd();save();};
   so.onchange=()=>{st.sound=so.value;save();};
   dim.onchange=()=>{st.dim=dim.checked;save();};
