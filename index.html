@@ -161,7 +161,7 @@ input[type=range]{accent-color:var(--accent)}
       <p class="hint">Die Pausen zwischen den Anweisungen passen sich automatisch an, damit jede Übung ungefähr so lange dauert.</p>
       <label>Klang-Mischpult</label>
       <div class="mixer" id="mixSettings"></div>
-      <p class="hint">Stimme lauter oder leiser, dazu Regen, Meer und Gewitter einzeln ein- und ausschalten und mischen. Das Mischpult gibt es auch direkt in der Übung.</p>
+      <p class="hint">Stimme lauter oder leiser, dazu Musik, Regen, Meer und Gewitter einzeln ein- und ausschalten und mischen. Das Mischpult gibt es auch direkt in der Übung.</p>
       <div class="toggle"><span>Text während der Übung abdunkeln</span><input type="checkbox" id="setDim"></div>
       <div style="height:14px"></div>
       <button class="btn sec" onclick="testVoice()">🔊 Stimme testen</button>
@@ -946,6 +946,7 @@ if(!S.settings.dur) S.settings.dur=10;
 if(S.settings.vvol==null) S.settings.vvol=1;
 if(!S.settings.layers){ const alt=S.settings.sound, v=S.settings.vol!=null?S.settings.vol:0.35;
   S.settings.layers={regen:{on:alt==="regen",v},meer:{on:alt==="meer",v},gewitter:{on:alt==="gewitter",v}}; }
+if(!S.settings.layers.musik){ S.settings.layers.musik={on:true,v:0.5}; ["regen","meer","gewitter"].forEach(k=>S.settings.layers[k].on=false); }
 if(!S.settings.naturV1){ S.settings.voice="natur"; S.settings.naturV1=true; }
 function save(){ try{ localStorage.setItem("kopfkino",JSON.stringify(S)); }catch(e){} }
 
@@ -1014,13 +1015,13 @@ function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt
 function estMin(d){ const all=buildSession(d.s); const sec=all.reduce((a,[t,p])=>a+t.length/(12*S.settings.rate)+0.6+p,0); return Math.max(3,Math.round(sec/60)); }
 
 // ---------- Stimme ----------
-// "natur" = aufgenommene Sprecherin Vindemiatrix (Dateien in audio/), sonst Systemstimme
+// "natur" = aufgenommene Sprecherin (Sulafat) (Dateien in audio/), sonst Systemstimme
 const NATUR="natur";
 let voices=[];
 function loadVoices(){
   voices=("speechSynthesis" in window)?speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith("de")):[];
   const sel=document.getElementById("setVoice");
-  sel.innerHTML=`<option value="${NATUR}">Vindemiatrix (natürlich)</option>`+voices.map(v=>`<option value="${v.name}">${v.name} (System)</option>`).join("");
+  sel.innerHTML=`<option value="${NATUR}">Sulafat (natürlich)</option>`+voices.map(v=>`<option value="${v.name}">${v.name} (System)</option>`).join("");
   if(!S.settings.voice || (S.settings.voice!==NATUR && !voices.some(v=>v.name===S.settings.voice))) S.settings.voice=NATUR;
   sel.value=S.settings.voice;
 }
@@ -1195,7 +1196,7 @@ async function baueSpur(steps,fitMin){
   await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
   // Pausen an die echte Sprechdauer anpassen, damit die gewählte Länge stimmt
   if(fitMin){ const speech=clips.reduce((a,c)=>a+c.length/TR_SR,0), pz=steps.reduce((a,[,p])=>a+p,0);
-    const f=Math.min(6,Math.max(0.3,(fitMin*60-3.5-speech)/pz)); steps=steps.map(([t,p])=>[t,p*f]); }
+    const f=Math.min(6,Math.max(0.3,(fitMin*60-3.5-speech)/pz)); steps=steps.map(([t,p])=>[t,Math.min(30,Math.max(2.5,p*f))]); }
   // Zeitplan
   const cues=[]; let t=1.5;
   steps.forEach(([text,p],i)=>{ const len=clips[i].length/TR_SR; cues.push({start:t,end:t+len,text}); t+=len+p; });
@@ -1205,6 +1206,7 @@ async function baueSpur(steps,fitMin){
 const schleifen={};
 function klangSchleife(k){
   if(schleifen[k]) return schleifen[k];
+  if(k==="musik") return schleifen[k]=musikSchleife();
   const sec=k==="gewitter"?100:100/3, m=Math.round(sec*TR_SR), x=Math.round(0.8*TR_SR), raw=new Float32Array(m+x);
   const a400=1-Math.exp(-2*Math.PI*400/TR_SR), a3k=1-Math.exp(-2*Math.PI*3000/TR_SR), a600=1-Math.exp(-2*Math.PI*600/TR_SR), a120=1-Math.exp(-2*Math.PI*120/TR_SR);
   let b=0,l1=0,l2=0;
@@ -1218,6 +1220,24 @@ function klangSchleife(k){
   for(let i=0;i<x;i++){ const f=i/x; raw[i]=raw[i]*f+raw[m+i]*(1-f); }
   return schleifen[k]=raw.subarray(0,m);
 }
+// Ruhige Musik: warme, lang gehaltene Akkorde (Am – F – C – G), langsam ineinander übergehend
+function musikSchleife(){
+  const CH=[[110,164.81,220,261.63,329.63],[87.31,130.81,174.61,220,261.63],[130.81,196,261.63,329.63,392],[98,146.83,196,246.94,293.66]];
+  const seg=10, m=Math.round(seg*CH.length*TR_SR), out=new Float32Array(m), x=3; // 3 s Überblendung
+  for(let c=0;c<CH.length;c++){
+    const t0=c*seg-x/2;
+    for(const f of CH[c]){ const amp=f<120?0.9:f<200?0.7:0.45;
+      for(const det of [-0.12,0.12]){ const w=2*Math.PI*(f+det)/TR_SR, ph=Math.random()*6.28;
+        for(let i=0;i<m;i++){ let t=i/TR_SR-t0; if(t<-seg) t+=seg*CH.length; if(t>seg*CH.length-seg) t-=seg*CH.length;
+          if(t<0||t>seg+x) continue;
+          const env=Math.min(1,t/x,(seg+x-t)/x); const e=env*env*(3-2*env);
+          const ii=i*w+ph; out[i]+=e*amp*(Math.sin(ii)+0.25*Math.sin(2*ii)+0.08*Math.sin(3*ii)); } } } }
+  // sanftes Atmen der Lautstärke und weiche Höhen
+  let lp=0; const a=1-Math.exp(-2*Math.PI*900/TR_SR); let sum=0;
+  for(let i=0;i<m;i++){ lp+=a*(out[i]-lp); out[i]=lp*(0.85+0.15*Math.sin(2*Math.PI*i/TR_SR/8)); sum+=out[i]*out[i]; }
+  const g=0.13/Math.sqrt(sum/m); for(let i=0;i<m;i++) out[i]*=g;
+  return out;
+}
 // Stimme und Hintergrund zu einer WAV mischen (mit den aktuellen Reglern)
 function mischeSpur(sp){
   const {clips,cues,dur}=sp;
@@ -1230,9 +1250,9 @@ function mischeSpur(sp){
     for(let i=0;i<n;i++){ let g=g0; if(i<fin) g*=i/fin; if(i>n-fout) g*=(n-i)/fout;
       pcm[i]=Math.max(-32768,Math.min(32767,pcm[i]+loop[i%m]*g*32767)); } });
   // Stimme darüberlegen
-  const vg=0.95*(st.vvol==null?1:st.vvol)*32767;
-  cues.forEach((c,k)=>{ const d=clips[k], o=Math.round(c.start*TR_SR);
-    for(let j=0;j<d.length&&o+j<n;j++){ const v=d[j]*vg;
+  const vg=0.95*(st.vvol==null?1:st.vvol)*32767, aw=1-Math.exp(-2*Math.PI*4500/TR_SR), fe=Math.round(0.04*TR_SR);
+  cues.forEach((c,k)=>{ const d=clips[k], o=Math.round(c.start*TR_SR); let lpv=0;
+    for(let j=0;j<d.length&&o+j<n;j++){ lpv+=aw*(d[j]-lpv); const v=(0.55*lpv+0.45*d[j])*vg*Math.min(1,j/fe);
       if(stereo){ const a=2*(o+j); pcm[a]=Math.max(-32768,Math.min(32767,pcm[a]+v)); pcm[a+1]=Math.max(-32768,Math.min(32767,pcm[a+1]+v)); }
       else pcm[o+j]=Math.max(-32768,Math.min(32767,pcm[o+j]+v)); } });
   // WAV-Kopf
@@ -1314,7 +1334,7 @@ function remix(){
   },350);
 }
 // Mischpult: Stimme plus drei Hintergrundklänge, je mit Ein/Aus und eigener Lautstärke
-const LAYERS=[["regen","🌧 Regen"],["meer","🌊 Meer"],["gewitter","⛈ Gewitter"]];
+const LAYERS=[["musik","🎵 Musik"],["regen","🌧 Regen"],["meer","🌊 Meer"],["gewitter","⛈ Gewitter"]];
 function zeigeMixer(){
   const st=S.settings;
   const html=`<div class="mixrow"><span class="nm">🗣 Stimme</span><input type="range" min="0" max="1" step="0.05" value="${st.vvol}" data-k="voice" aria-label="Lautstärke Stimme"></div>`+

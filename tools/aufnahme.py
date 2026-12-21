@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Kopfkino: nimmt alle Sätze der App mit der Google-Stimme Vindemiatrix auf.
+"""Kopfkino: nimmt alle Sätze der App mit der Google-Stimme Sulafat auf.
 
 Start im Terminal:  python3 aufnahme.py
 Der API-Schlüssel wird abgefragt und nirgends gespeichert.
-Ergebnis: Ordner ~/Downloads/kopfkino-audio und die Datei ~/Downloads/kopfkino-audio.zip
+Ergebnis: Ordner ~/Downloads/kopfkino-sulafat und die Datei ~/Downloads/kopfkino-sulafat.zip
 """
 import base64, getpass, json, os, shutil, subprocess, sys, time
 
 SAETZE_URL = "https://my-project-26.github.io/kopfkino/audio/saetze.json"
-STIMME = "de-DE-Chirp3-HD-Vindemiatrix"
-ZIEL = os.path.expanduser("~/Downloads/kopfkino-audio")
+STIMME = "de-DE-Chirp3-HD-Sulafat"
+ZIEL = os.path.expanduser("~/Downloads/kopfkino-sulafat")
 API = "https://texttospeech.googleapis.com/v1/text:synthesize?key="
 
 
