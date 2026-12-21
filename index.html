@@ -67,6 +67,13 @@ input[type=range]{accent-color:var(--accent)}
 .tbtns button{flex:1;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:13px 0;font-size:17px;font-weight:700}
 .tbtns button.big{flex:1.4;background:var(--accent);color:#231a05;font-size:22px;border:none}
 [hidden]{display:none!important}
+.mixer{display:grid;gap:8px;margin-bottom:16px;text-align:left}
+.mixrow{display:flex;align-items:center;gap:10px}
+.mixrow button{min-width:118px;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-size:14px;font-weight:600;text-align:left}
+.mixrow button.on{background:var(--card);color:var(--text);border-color:var(--accent)}
+.mixrow span.nm{min-width:118px;font-size:14px;font-weight:600;color:var(--text);padding-left:4px}
+.mixrow input[type=range]{flex:1;accent-color:var(--accent)}
+.mixrow input:disabled{opacity:.35}
 #session.dim #sText{opacity:.25}
 /* Modal */
 #rate{position:fixed;inset:0;background:rgba(5,4,12,.85);z-index:30;display:none;align-items:center;justify-content:center;padding:16px}
@@ -152,15 +159,9 @@ input[type=range]{accent-color:var(--accent)}
         <option value="15">ca. 15 Minuten</option>
       </select>
       <p class="hint">Die Pausen zwischen den Anweisungen passen sich automatisch an, damit jede Übung ungefähr so lange dauert.</p>
-      <label>Hintergrundklang</label>
-      <select id="setSound">
-        <option value="aus">Aus</option>
-        <option value="regen">Sanfter Regen</option>
-        <option value="meer">Meeresrauschen</option>
-        <option value="theta">Theta-Ton (6 Hz, Kopfhörer)</option>
-      </select>
-      <label>Lautstärke Klang <span class="val" id="volVal"></span></label>
-      <input type="range" id="setVol" min="0" max="1" step="0.05">
+      <label>Klang-Mischpult</label>
+      <div class="mixer" id="mixSettings"></div>
+      <p class="hint">Stimme lauter oder leiser, dazu Regen, Meer und Gewitter einzeln ein- und ausschalten und mischen. Das Mischpult gibt es auch direkt in der Übung.</p>
       <div class="toggle"><span>Text während der Übung abdunkeln</span><input type="checkbox" id="setDim"></div>
       <div style="height:14px"></div>
       <button class="btn sec" onclick="testVoice()">🔊 Stimme testen</button>
@@ -207,6 +208,7 @@ input[type=range]{accent-color:var(--accent)}
       <button onclick="trackSeek(15)" aria-label="15 Sekunden vor">+15</button>
       <button onclick="trackSatz(1)" aria-label="Nächster Satz">⏭</button>
     </div>
+    <div class="mixer" id="mixSession"></div>
     <div class="row">
       <button class="btn sec" onclick="trackRestart()">↺ Von vorn</button>
       <button class="btn sec" onclick="trackStop()">■ Beenden</button>
@@ -937,10 +939,13 @@ function buildSession(core){
 // ---------- Speicher ----------
 function load(){
   try{ const d=JSON.parse(localStorage.getItem("kopfkino")||"null"); if(d) return d; }catch(e){}
-  return {done:{},log:[],settings:{rate:0.92,dur:10,sound:"regen",vol:0.35,voice:"",dim:false}};
+  return {done:{},log:[],settings:{rate:0.92,dur:10,sound:"regen",vol:0.35,vvol:1,voice:"",dim:false}};
 }
 let S = load();
 if(!S.settings.dur) S.settings.dur=10;
+if(S.settings.vvol==null) S.settings.vvol=1;
+if(!S.settings.layers){ const alt=S.settings.sound, v=S.settings.vol!=null?S.settings.vol:0.35;
+  S.settings.layers={regen:{on:alt==="regen",v},meer:{on:alt==="meer",v},gewitter:{on:alt==="gewitter",v}}; }
 if(!S.settings.naturV1){ S.settings.voice="natur"; S.settings.naturV1=true; }
 function save(){ try{ localStorage.setItem("kopfkino",JSON.stringify(S)); }catch(e){} }
 
@@ -1061,26 +1066,27 @@ function testVoice(){ speak(TEST_SATZ,()=>{}); playerFrei=true; }
 let actx=null, master=null, nodes=[];
 function startSound(){
   stopSound();
-  if(S.settings.sound==="aus") return;
+  const LY=S.settings.layers||{}, snd=LY.regen&&LY.regen.on?"regen":LY.meer&&LY.meer.on?"meer":"aus", lv=snd==="aus"?0:LY[snd].v;
+  if(snd==="aus") return;
   actx = actx || new (window.AudioContext||window.webkitAudioContext)();
   if(actx.state==="suspended") actx.resume();
   master=actx.createGain(); master.gain.value=0; master.connect(actx.destination);
-  master.gain.linearRampToValueAtTime(S.settings.vol*0.5, actx.currentTime+4);
+  master.gain.linearRampToValueAtTime(lv*lv*0.2, actx.currentTime+4);
   const noise=()=>{ const len=actx.sampleRate*4, buf=actx.createBuffer(1,len,actx.sampleRate), d=buf.getChannelData(0); let last=0;
     for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.5; }
     const s=actx.createBufferSource(); s.buffer=buf; s.loop=true; return s; };
-  if(S.settings.sound==="regen"){
+  if(snd==="regen"){
     const n=noise(), f=actx.createBiquadFilter(); f.type="highpass"; f.frequency.value=400;
     const w=actx.createBufferSource(); const len=actx.sampleRate*2, b=actx.createBuffer(1,len,actx.sampleRate), d=b.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*0.25; w.buffer=b; w.loop=true;
     const f2=actx.createBiquadFilter(); f2.type="lowpass"; f2.frequency.value=3000;
     n.connect(f).connect(master); w.connect(f2).connect(master); n.start(); w.start(); nodes.push(n,w);
-  }else if(S.settings.sound==="meer"){
+  }else if(snd==="meer"){
     const n=noise(), f=actx.createBiquadFilter(); f.type="lowpass"; f.frequency.value=600;
     const g=actx.createGain(); g.gain.value=0.6;
     const lfo=actx.createOscillator(), lg=actx.createGain(); lfo.frequency.value=0.09; lg.gain.value=0.5;
     lfo.connect(lg).connect(g.gain); n.connect(f).connect(g).connect(master); n.start(); lfo.start(); nodes.push(n,lfo);
-  }else if(S.settings.sound==="theta"){
+  }else if(false){
     const mk=(fr,pan)=>{ const o=actx.createOscillator(); o.frequency.value=fr; const p=actx.createStereoPanner(); p.pan.value=pan; const g=actx.createGain(); g.gain.value=0.25; o.connect(g).connect(p).connect(master); o.start(); nodes.push(o); };
     mk(200,-1); mk(206,1);
   }
@@ -1193,28 +1199,40 @@ async function baueSpur(steps,fitMin){
   // Zeitplan
   const cues=[]; let t=1.5;
   steps.forEach(([text,p],i)=>{ const len=clips[i].length/TR_SR; cues.push({start:t,end:t+len,text}); t+=len+p; });
-  const dur=t+2;
-  const st=S.settings, stereo=st.sound==="theta", ch=stereo?2:1, n=Math.ceil(dur*TR_SR);
+  return {clips,cues,dur:t+2};
+}
+// Klangschleifen einmal erzeugen und merken (Regen und Meer 33,3 s, Gewitter 100 s), mit Überblendung an der Naht
+const schleifen={};
+function klangSchleife(k){
+  if(schleifen[k]) return schleifen[k];
+  const sec=k==="gewitter"?100:100/3, m=Math.round(sec*TR_SR), x=Math.round(0.8*TR_SR), raw=new Float32Array(m+x);
+  const a400=1-Math.exp(-2*Math.PI*400/TR_SR), a3k=1-Math.exp(-2*Math.PI*3000/TR_SR), a600=1-Math.exp(-2*Math.PI*600/TR_SR), a120=1-Math.exp(-2*Math.PI*120/TR_SR);
+  let b=0,l1=0,l2=0;
+  if(k==="regen"){ for(let i=0;i<m+x;i++){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; const v=b*3.5; l1+=a400*(v-l1); l2+=a3k*((Math.random()*2-1)*0.25-l2); raw[i]=(v-l1)+l2; } }
+  else if(k==="meer"){ for(let i=0;i<m+x;i++){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; l1+=a600*(b*3.5-l1); raw[i]=l1*Math.max(0,0.6+0.5*Math.sin(2*Math.PI*0.09*i/TR_SR)); } }
+  else { // fernes Donnergrollen, drei Mal pro Schleife
+    const ev=[[6,0.9,5],[41,0.7,4],[72,1.1,6]];
+    for(let i=0;i<m+x;i++){ const t=i/TR_SR; let env=0; for(const [d0,amp,len] of ev){ const u=t-d0; if(u>=0&&u<len*2.5) env+=amp*Math.min(1,u/0.5)*Math.exp(-u/(len*0.4)); }
+      const w=Math.random()*2-1; b=(b+0.02*w)/1.02; l1+=a120*(b*6-l1); l2+=a400*(((Math.random()*2-1)*0.05)-l2); raw[i]=l1*env*2.6+l2; } }
+  // Ende sanft in den Anfang überblenden, damit keine Naht zu hören ist
+  for(let i=0;i<x;i++){ const f=i/x; raw[i]=raw[i]*f+raw[m+i]*(1-f); }
+  return schleifen[k]=raw.subarray(0,m);
+}
+// Stimme und Hintergrund zu einer WAV mischen (mit den aktuellen Reglern)
+function mischeSpur(sp){
+  const {clips,cues,dur}=sp;
+  const st=S.settings, stereo=false, ch=1, n=Math.ceil(dur*TR_SR);
   const pcm=new Int16Array(n*ch);
-  // Hintergrund
-  if(st.sound!=="aus"){
-    const vol=st.vol*0.5, fin=4*TR_SR, fout=3*TR_SR;
-    const a400=1-Math.exp(-2*Math.PI*400/TR_SR), a3k=1-Math.exp(-2*Math.PI*3000/TR_SR), a600=1-Math.exp(-2*Math.PI*600/TR_SR);
-    let b=0,l1=0,l2=0;
-    for(let i=0;i<n;i++){
-      let g=vol; if(i<fin) g*=i/fin; if(i>n-fout) g*=(n-i)/fout;
-      let L=0,R=0;
-      if(st.sound==="regen"){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; const x=b*3.5; l1+=a400*(x-l1); const w2=(Math.random()*2-1)*0.25; l2+=a3k*(w2-l2); L=R=(x-l1)+l2; }
-      else if(st.sound==="meer"){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; l1+=a600*(b*3.5-l1); const lfo=Math.max(0,0.6+0.5*Math.sin(2*Math.PI*0.09*i/TR_SR)); L=R=l1*lfo; }
-      else if(st.sound==="theta"){ const tt=i/TR_SR; L=0.25*Math.sin(2*Math.PI*200*tt); R=0.25*Math.sin(2*Math.PI*206*tt); }
-      L*=g; R*=g;
-      if(stereo){ pcm[2*i]=Math.max(-1,Math.min(1,L))*32767; pcm[2*i+1]=Math.max(-1,Math.min(1,R))*32767; }
-      else pcm[i]=Math.max(-1,Math.min(1,L))*32767;
-    }
-  }
+  // Hintergrund: jede Klangschicht als nahtlose Schleife, Regler quadratisch für feine leise Stufen
+  const fin=4*TR_SR, fout=3*TR_SR;
+  LAYERS.forEach(([k])=>{ const L=st.layers[k]; if(!L.on||L.v<=0) return;
+    const loop=klangSchleife(k), m=loop.length, g0=L.v*L.v*0.2;
+    for(let i=0;i<n;i++){ let g=g0; if(i<fin) g*=i/fin; if(i>n-fout) g*=(n-i)/fout;
+      pcm[i]=Math.max(-32768,Math.min(32767,pcm[i]+loop[i%m]*g*32767)); } });
   // Stimme darüberlegen
+  const vg=0.95*(st.vvol==null?1:st.vvol)*32767;
   cues.forEach((c,k)=>{ const d=clips[k], o=Math.round(c.start*TR_SR);
-    for(let j=0;j<d.length&&o+j<n;j++){ const v=d[j]*0.9*32767;
+    for(let j=0;j<d.length&&o+j<n;j++){ const v=d[j]*vg;
       if(stereo){ const a=2*(o+j); pcm[a]=Math.max(-32768,Math.min(32767,pcm[a]+v)); pcm[a+1]=Math.max(-32768,Math.min(32767,pcm[a+1]+v)); }
       else pcm[o+j]=Math.max(-32768,Math.min(32767,pcm[o+j]+v)); } });
   // WAV-Kopf
@@ -1223,9 +1241,9 @@ async function baueSpur(steps,fitMin){
   s(0,"RIFF"); head.setUint32(4,36+bytes,true); s(8,"WAVE"); s(12,"fmt "); head.setUint32(16,16,true); head.setUint16(20,1,true);
   head.setUint16(22,ch,true); head.setUint32(24,TR_SR,true); head.setUint32(28,TR_SR*ch*2,true); head.setUint16(32,ch*2,true); head.setUint16(34,16,true);
   s(36,"data"); head.setUint32(40,bytes,true);
-  return {url:URL.createObjectURL(new Blob([head,pcm.buffer],{type:"audio/wav"})),cues,dur};
+  return URL.createObjectURL(new Blob([head,pcm.buffer],{type:"audio/wav"}));
 }
-function trackKey(o){ return `${o.title}|${S.settings.dur}|${S.settings.sound}|${Math.round(S.settings.vol*100)}`; }
+function trackKey(o){ return `${o.title}|${S.settings.dur}`; }
 function zeigeTrackUI(an){ document.getElementById("legacyRow").hidden=an; document.getElementById("sBar").hidden=an; document.getElementById("tCtl").hidden=!an||!trk||!trk.url; document.getElementById("tStart").hidden=!an; }
 async function begin(o){
   if(S.settings.voice!==NATUR){ run(o); return; }
@@ -1238,7 +1256,7 @@ async function begin(o){
   document.getElementById("session").classList.add("on");
   const ts=document.getElementById("tStart"); ts.innerHTML=""; zeigeTrackUI(true);
   const meinTrk=trk;
-  try{ Object.assign(trk,await baueSpur(o.steps,o.fit?S.settings.dur:0)); }
+  try{ Object.assign(trk,await baueSpur(o.steps,o.fit?S.settings.dur:0)); trk.url=mischeSpur(trk); }
   catch(e){ if(trk!==meinTrk) return; trackAufraeumen(); document.getElementById("session").classList.remove("on"); run(o); return; }
   if(trk!==meinTrk) return;
   tAudio.src=trk.url;
@@ -1248,6 +1266,7 @@ async function begin(o){
     :`<button class="btn" onclick="trackPlay(0)">▶ Starten</button>`)+`<div style="height:10px"></div><button class="btn sec" onclick="trackStop()">Abbrechen</button>`;
 }
 function trackPlay(t){
+  zeigeMixer();
   document.getElementById("tStart").hidden=true; document.getElementById("tStart").innerHTML="";
   document.getElementById("tCtl").hidden=false;
   try{ tAudio.currentTime=t; }catch(e){}
@@ -1282,6 +1301,30 @@ tAudio.addEventListener("timeupdate",()=>{
   const sk=document.getElementById("tSeek"); if(!sk.matches(":active")) sk.value=Math.round(t/trk.dur*1000);
   if(Date.now()-letzteMerk>10000){ letzteMerk=Date.now(); merkStelle(); }
 });
+// Klang und Lautstärke während der Übung ändern: neu mischen und an derselben Stelle weiterspielen
+let remixTimer=null;
+function remix(){
+  if(!trk||!trk.clips) return; clearTimeout(remixTimer);
+  remixTimer=setTimeout(()=>{ if(!trk||!trk.clips) return;
+    const t=tAudio.currentTime, lief=!tAudio.paused, alt=trk.url;
+    trk.url=mischeSpur(trk); tAudio.src=trk.url;
+    const los=()=>{ try{ tAudio.currentTime=t; }catch(e){} if(lief) tAudio.play().catch(()=>{}); };
+    tAudio.addEventListener("loadedmetadata",los,{once:true});
+    if(alt) setTimeout(()=>URL.revokeObjectURL(alt),2000);
+  },350);
+}
+// Mischpult: Stimme plus drei Hintergrundklänge, je mit Ein/Aus und eigener Lautstärke
+const LAYERS=[["regen","🌧 Regen"],["meer","🌊 Meer"],["gewitter","⛈ Gewitter"]];
+function zeigeMixer(){
+  const st=S.settings;
+  const html=`<div class="mixrow"><span class="nm">🗣 Stimme</span><input type="range" min="0" max="1" step="0.05" value="${st.vvol}" data-k="voice" aria-label="Lautstärke Stimme"></div>`+
+    LAYERS.map(([k,n])=>`<div class="mixrow"><button class="${st.layers[k].on?'on':''}" data-t="${k}" aria-pressed="${st.layers[k].on}">${n} ${st.layers[k].on?'an':'aus'}</button><input type="range" min="0" max="1" step="0.05" value="${st.layers[k].v}" data-k="${k}" ${st.layers[k].on?'':'disabled'} aria-label="Lautstärke ${n}"></div>`).join("");
+  ["mixSettings","mixSession"].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=html; });
+}
+document.addEventListener("click",e=>{ const b=e.target.closest(".mixrow button[data-t]"); if(!b) return;
+  const L=S.settings.layers[b.dataset.t]; L.on=!L.on; save(); zeigeMixer(); remix(); });
+document.addEventListener("change",e=>{ const r=e.target.closest(".mixrow input[data-k]"); if(!r) return;
+  if(r.dataset.k==="voice") S.settings.vvol=+r.value; else S.settings.layers[r.dataset.k].v=+r.value; save(); zeigeMixer(); remix(); });
 tAudio.addEventListener("play",()=>{ document.getElementById("tPlay").textContent="⏸"; document.getElementById("orb").style.animationPlayState="running"; });
 tAudio.addEventListener("pause",()=>{ document.getElementById("tPlay").textContent="▶"; document.getElementById("orb").style.animationPlayState="paused"; merkStelle(); });
 tAudio.addEventListener("ended",()=>{ if(!trk) return; S.resume=null; save(); const o=trk.o; trackAufraeumen(); zeigeTrackUI(false);
@@ -1291,13 +1334,11 @@ document.getElementById("tSeek").addEventListener("input",e=>{ if(trk&&trk.url) 
 // ---------- Einstellungen ----------
 function bindSettings(){
   const st=S.settings;
-  const r=document.getElementById("setRate"), du=document.getElementById("setDur"), so=document.getElementById("setSound"), vo=document.getElementById("setVol"), dim=document.getElementById("setDim"), vc=document.getElementById("setVoice");
-  r.value=st.rate; du.value=String(st.dur); so.value=st.sound; vo.value=st.vol; dim.checked=st.dim;
-  const upd=()=>{ document.getElementById("rateVal").textContent=Math.round(st.rate*100)+" %"; document.getElementById("volVal").textContent=Math.round(st.vol*100)+" %"; };
+  const r=document.getElementById("setRate"), du=document.getElementById("setDur"), dim=document.getElementById("setDim"), vc=document.getElementById("setVoice");
+  r.value=st.rate; du.value=String(st.dur); dim.checked=st.dim; zeigeMixer();
+  const upd=()=>{ document.getElementById("rateVal").textContent=Math.round(st.rate*100)+" %"; };
   r.oninput=()=>{st.rate=+r.value;upd();save();};
   du.onchange=()=>{st.dur=+du.value;save();render();};
-  vo.oninput=()=>{st.vol=+vo.value;upd();save();};
-  so.onchange=()=>{st.sound=so.value;save();};
   dim.onchange=()=>{st.dim=dim.checked;save();};
   vc.onchange=()=>{st.voice=vc.value;save();};
   upd();
