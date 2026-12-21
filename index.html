@@ -60,6 +60,13 @@ input[type=range]{accent-color:var(--accent)}
 #sBar{width:100%;max-width:420px;height:4px;background:#221d44;border-radius:4px;margin:30px 0 24px;overflow:hidden}
 #sBar div{height:100%;width:0;background:var(--accent);transition:width .5s}
 #session .row{width:100%;max-width:420px}
+.tstart,.tctl{width:100%;max-width:420px}
+.tctl input[type=range]{width:100%;accent-color:var(--accent)}
+.ttime{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:4px 0 14px}
+.tbtns{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:18px}
+.tbtns button{flex:1;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:13px 0;font-size:17px;font-weight:700}
+.tbtns button.big{flex:1.4;background:var(--accent);color:#231a05;font-size:22px;border:none}
+[hidden]{display:none!important}
 #session.dim #sText{opacity:.25}
 /* Modal */
 #rate{position:fixed;inset:0;background:rgba(5,4,12,.85);z-index:30;display:none;align-items:center;justify-content:center;padding:16px}
@@ -185,9 +192,25 @@ input[type=range]{accent-color:var(--accent)}
   <div id="sTitle"></div>
   <div id="sText"></div>
   <div id="sBar"><div></div></div>
-  <div class="row">
+  <div class="row" id="legacyRow">
     <button class="btn sec" id="sPause" onclick="togglePause()">Pause</button>
     <button class="btn sec" onclick="stopSession(true)">Beenden</button>
+  </div>
+  <div id="tStart" class="tstart" hidden></div>
+  <div id="tCtl" class="tctl" hidden>
+    <input type="range" id="tSeek" min="0" max="1000" value="0" aria-label="Position">
+    <div class="ttime"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    <div class="tbtns">
+      <button onclick="trackSatz(-1)" aria-label="Vorheriger Satz">⏮</button>
+      <button onclick="trackSeek(-15)" aria-label="15 Sekunden zurück">−15</button>
+      <button id="tPlay" class="big" onclick="trackToggle()" aria-label="Pause oder Weiter">⏸</button>
+      <button onclick="trackSeek(15)" aria-label="15 Sekunden vor">+15</button>
+      <button onclick="trackSatz(1)" aria-label="Nächster Satz">⏭</button>
+    </div>
+    <div class="row">
+      <button class="btn sec" onclick="trackRestart()">↺ Von vorn</button>
+      <button class="btn sec" onclick="trackStop()">■ Beenden</button>
+    </div>
   </div>
 </div>
 
@@ -1071,8 +1094,8 @@ function stopSound(){
 // ---------- Session ----------
 let sess=null, wakeLock=null;
 async function lockScreen(){ try{ wakeLock=await navigator.wakeLock?.request("screen"); }catch(e){} }
-function startDay(i){ const d=DAYS[i]; run({day:i,title:tagName(i),steps:buildSession(d.s)}); }
-function startRandom(){ const pool=DAYS.filter(d=>d.ph<4); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s)}); }
+function startDay(i){ const d=DAYS[i]; begin({day:i,title:tagName(i),steps:buildSession(d.s),fit:true}); }
+function startRandom(){ const pool=DAYS.filter(d=>d.ph<4); const i=Math.floor(Math.random()*pool.length); begin({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s),fit:true}); }
 const SPRINT_OBJ=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
 function sprintSteps(o){ return [
     ["Augen zu. Ein tiefer Atemzug.",4],
@@ -1084,7 +1107,7 @@ function sprintSteps(o){ return [
     ["Und loslassen. Augen auf.",2]]; }
 function startQuick(){
   const o=SPRINT_OBJ[Math.floor(Math.random()*SPRINT_OBJ.length)];
-  run({day:null,title:"3-Min-Sprint",steps:sprintSteps(o)});
+  begin({day:null,title:"3-Min-Sprint",steps:sprintSteps(o)});
 }
 // Alle Sätze, die die App vorliest (Grundlage für audio/saetze.json)
 function alleSaetze(){ const set=new Set([TEST_SATZ]); const add=a=>a.forEach(([t])=>set.add(t));
@@ -1143,6 +1166,127 @@ function saveRating(){
   save(); document.getElementById("rate").classList.remove("on"); render();
 }
 function resetAll(){ if(confirm("Wirklich den gesamten Fortschritt und alle Notizen löschen?")){ S.done={}; S.log=[]; save(); render(); } }
+
+// ---------- Durchgehende Tonspur (läuft auch bei gesperrtem Bildschirm) ----------
+// Stimme, Pausen und Hintergrundklang werden beim Start zu einer WAV-Datei gemischt
+// und über ein normales Audio-Element abgespielt, wie ein Podcast.
+const TR_SR=22050;
+let trk=null; // {o, url, cues, dur, key}
+const tAudio=new Audio(); tAudio.preload="auto";
+let decodeCtx=null;
+function fmtZeit(s){ s=Math.max(0,Math.floor(s||0)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+async function ladeClip(text){
+  const r=await fetch("audio/"+satzId(text)+".mp3"); if(!r.ok) throw new Error("fehlt");
+  const buf=await r.arrayBuffer();
+  decodeCtx=decodeCtx||new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,TR_SR);
+  const ab=await new Promise((ok,err)=>{ const p=decodeCtx.decodeAudioData(buf,ok,err); if(p&&p.then) p.then(ok,err); });
+  return ab.getChannelData(0);
+}
+async function baueSpur(steps,fitMin){
+  // Aufnahmen parallel laden (je 6 gleichzeitig)
+  const clips=new Array(steps.length); let next=0;
+  async function worker(){ while(next<steps.length){ const i=next++; clips[i]=await ladeClip(steps[i][0]); } }
+  await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+  // Pausen an die echte Sprechdauer anpassen, damit die gewählte Länge stimmt
+  if(fitMin){ const speech=clips.reduce((a,c)=>a+c.length/TR_SR,0), pz=steps.reduce((a,[,p])=>a+p,0);
+    const f=Math.min(6,Math.max(0.3,(fitMin*60-3.5-speech)/pz)); steps=steps.map(([t,p])=>[t,p*f]); }
+  // Zeitplan
+  const cues=[]; let t=1.5;
+  steps.forEach(([text,p],i)=>{ const len=clips[i].length/TR_SR; cues.push({start:t,end:t+len,text}); t+=len+p; });
+  const dur=t+2;
+  const st=S.settings, stereo=st.sound==="theta", ch=stereo?2:1, n=Math.ceil(dur*TR_SR);
+  const pcm=new Int16Array(n*ch);
+  // Hintergrund
+  if(st.sound!=="aus"){
+    const vol=st.vol*0.5, fin=4*TR_SR, fout=3*TR_SR;
+    const a400=1-Math.exp(-2*Math.PI*400/TR_SR), a3k=1-Math.exp(-2*Math.PI*3000/TR_SR), a600=1-Math.exp(-2*Math.PI*600/TR_SR);
+    let b=0,l1=0,l2=0;
+    for(let i=0;i<n;i++){
+      let g=vol; if(i<fin) g*=i/fin; if(i>n-fout) g*=(n-i)/fout;
+      let L=0,R=0;
+      if(st.sound==="regen"){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; const x=b*3.5; l1+=a400*(x-l1); const w2=(Math.random()*2-1)*0.25; l2+=a3k*(w2-l2); L=R=(x-l1)+l2; }
+      else if(st.sound==="meer"){ const w=Math.random()*2-1; b=(b+0.02*w)/1.02; l1+=a600*(b*3.5-l1); const lfo=Math.max(0,0.6+0.5*Math.sin(2*Math.PI*0.09*i/TR_SR)); L=R=l1*lfo; }
+      else if(st.sound==="theta"){ const tt=i/TR_SR; L=0.25*Math.sin(2*Math.PI*200*tt); R=0.25*Math.sin(2*Math.PI*206*tt); }
+      L*=g; R*=g;
+      if(stereo){ pcm[2*i]=Math.max(-1,Math.min(1,L))*32767; pcm[2*i+1]=Math.max(-1,Math.min(1,R))*32767; }
+      else pcm[i]=Math.max(-1,Math.min(1,L))*32767;
+    }
+  }
+  // Stimme darüberlegen
+  cues.forEach((c,k)=>{ const d=clips[k], o=Math.round(c.start*TR_SR);
+    for(let j=0;j<d.length&&o+j<n;j++){ const v=d[j]*0.9*32767;
+      if(stereo){ const a=2*(o+j); pcm[a]=Math.max(-32768,Math.min(32767,pcm[a]+v)); pcm[a+1]=Math.max(-32768,Math.min(32767,pcm[a+1]+v)); }
+      else pcm[o+j]=Math.max(-32768,Math.min(32767,pcm[o+j]+v)); } });
+  // WAV-Kopf
+  const head=new DataView(new ArrayBuffer(44)), bytes=pcm.length*2;
+  const s=(o,str)=>{ for(let i=0;i<str.length;i++) head.setUint8(o+i,str.charCodeAt(i)); };
+  s(0,"RIFF"); head.setUint32(4,36+bytes,true); s(8,"WAVE"); s(12,"fmt "); head.setUint32(16,16,true); head.setUint16(20,1,true);
+  head.setUint16(22,ch,true); head.setUint32(24,TR_SR,true); head.setUint32(28,TR_SR*ch*2,true); head.setUint16(32,ch*2,true); head.setUint16(34,16,true);
+  s(36,"data"); head.setUint32(40,bytes,true);
+  return {url:URL.createObjectURL(new Blob([head,pcm.buffer],{type:"audio/wav"})),cues,dur};
+}
+function trackKey(o){ return `${o.title}|${S.settings.dur}|${S.settings.sound}|${Math.round(S.settings.vol*100)}`; }
+function zeigeTrackUI(an){ document.getElementById("legacyRow").hidden=an; document.getElementById("sBar").hidden=an; document.getElementById("tCtl").hidden=!an||!trk||!trk.url; document.getElementById("tStart").hidden=!an; }
+async function begin(o){
+  if(S.settings.voice!==NATUR){ run(o); return; }
+  trackAufraeumen();
+  trk={o,key:trackKey(o)};
+  document.getElementById("sTitle").textContent=o.title;
+  document.getElementById("sText").textContent="Deine Übung wird vorbereitet …";
+  document.querySelector("#sBar div").style.width="0%";
+  document.getElementById("session").classList.toggle("dim",!!S.settings.dim);
+  document.getElementById("session").classList.add("on");
+  const ts=document.getElementById("tStart"); ts.innerHTML=""; zeigeTrackUI(true);
+  const meinTrk=trk;
+  try{ Object.assign(trk,await baueSpur(o.steps,o.fit?S.settings.dur:0)); }
+  catch(e){ if(trk!==meinTrk) return; trackAufraeumen(); document.getElementById("session").classList.remove("on"); run(o); return; }
+  if(trk!==meinTrk) return;
+  tAudio.src=trk.url;
+  const res=S.resume&&S.resume.key===trk.key&&S.resume.t>15&&S.resume.t<trk.dur-15?S.resume.t:0;
+  document.getElementById("sText").textContent=`Bereit · ${fmtZeit(trk.dur)} Minuten. Kopfhörer auf, dann starten.`;
+  ts.innerHTML=(res?`<button class="btn" onclick="trackPlay(${res})">▶ Fortsetzen ab ${fmtZeit(res)}</button><div style="height:10px"></div><button class="btn sec" onclick="trackPlay(0)">Von vorn beginnen</button>`
+    :`<button class="btn" onclick="trackPlay(0)">▶ Starten</button>`)+`<div style="height:10px"></div><button class="btn sec" onclick="trackStop()">Abbrechen</button>`;
+}
+function trackPlay(t){
+  document.getElementById("tStart").hidden=true; document.getElementById("tStart").innerHTML="";
+  document.getElementById("tCtl").hidden=false;
+  try{ tAudio.currentTime=t; }catch(e){}
+  tAudio.play().catch(()=>{});
+  lockScreen(); mediaSession();
+}
+function trackToggle(){ if(!trk||!trk.url) return; if(tAudio.paused) tAudio.play().catch(()=>{}); else tAudio.pause(); }
+function trackSeek(d){ if(!trk||!trk.url) return; tAudio.currentTime=Math.max(0,Math.min(trk.dur-0.5,tAudio.currentTime+d)); }
+function cueIndex(t){ let k=-1; trk.cues.forEach((c,i)=>{ if(c.start<=t+0.05) k=i; }); return k; }
+function trackSatz(d){ if(!trk||!trk.cues) return; const t=tAudio.currentTime; let k=cueIndex(t);
+  if(d<0 && k>=0 && t-trk.cues[k].start>2) {} else k+=d;
+  k=Math.max(0,Math.min(trk.cues.length-1,k)); tAudio.currentTime=Math.max(0,trk.cues[k].start-0.3); }
+function trackRestart(){ if(!trk||!trk.url) return; tAudio.currentTime=0; tAudio.play().catch(()=>{}); }
+function merkStelle(){ if(trk&&trk.url&&tAudio.currentTime>15){ S.resume={key:trk.key,t:tAudio.currentTime}; save(); } }
+function trackAufraeumen(){ try{ tAudio.pause(); }catch(e){} if(trk&&trk.url) URL.revokeObjectURL(trk.url); tAudio.removeAttribute("src"); try{tAudio.load();}catch(e){} trk=null; try{ wakeLock?.release(); }catch(e){} }
+function trackStop(){ merkStelle(); trackAufraeumen(); document.getElementById("session").classList.remove("on"); zeigeTrackUI(false); render(); }
+function mediaSession(){
+  if(!("mediaSession" in navigator)||!trk) return;
+  try{ navigator.mediaSession.metadata=new MediaMetadata({title:trk.o.title,artist:"Kopfkino",album:"Visualisierungstraining"}); }catch(e){}
+  const h=(a,f)=>{ try{ navigator.mediaSession.setActionHandler(a,f); }catch(e){} };
+  h("play",()=>tAudio.play()); h("pause",()=>tAudio.pause());
+  h("seekbackward",()=>trackSeek(-15)); h("seekforward",()=>trackSeek(15));
+  h("previoustrack",()=>trackSatz(-1)); h("nexttrack",()=>trackSatz(1));
+  h("seekto",e=>{ if(e.seekTime!=null) tAudio.currentTime=e.seekTime; });
+}
+let letzteMerk=0;
+tAudio.addEventListener("timeupdate",()=>{
+  if(!trk||!trk.cues) return; const t=tAudio.currentTime, k=cueIndex(t);
+  const txt=k>=0?trk.cues[k].text:"Mach es dir bequem …"; const el=document.getElementById("sText"); if(el.textContent!==txt) el.textContent=txt;
+  document.querySelector("#sBar div").style.width=(t/trk.dur*100)+"%";
+  document.getElementById("tCur").textContent=fmtZeit(t); document.getElementById("tDur").textContent=fmtZeit(trk.dur);
+  const sk=document.getElementById("tSeek"); if(!sk.matches(":active")) sk.value=Math.round(t/trk.dur*1000);
+  if(Date.now()-letzteMerk>10000){ letzteMerk=Date.now(); merkStelle(); }
+});
+tAudio.addEventListener("play",()=>{ document.getElementById("tPlay").textContent="⏸"; document.getElementById("orb").style.animationPlayState="running"; });
+tAudio.addEventListener("pause",()=>{ document.getElementById("tPlay").textContent="▶"; document.getElementById("orb").style.animationPlayState="paused"; merkStelle(); });
+tAudio.addEventListener("ended",()=>{ if(!trk) return; S.resume=null; save(); const o=trk.o; trackAufraeumen(); zeigeTrackUI(false);
+  sess={day:o.day,title:o.title}; finish(); });
+document.getElementById("tSeek").addEventListener("input",e=>{ if(trk&&trk.url) tAudio.currentTime=e.target.value/1000*trk.dur; });
 
 // ---------- Einstellungen ----------
 function bindSettings(){
