@@ -91,7 +91,7 @@ input[type=range]{accent-color:var(--accent)}
   <!-- HEUTE -->
   <section id="v-heute" class="view on">
     <div class="stats">
-      <div class="stat"><b id="stDone">0</b><small>von 30 Tagen</small></div>
+      <div class="stat"><b id="stDone">0</b><small>von 90 Tagen</small></div>
       <div class="stat"><b id="stStreak">0</b><small>Tage in Folge</small></div>
       <div class="stat"><b id="stAvg">–</b><small>Ø Lebendigkeit</small></div>
     </div>
@@ -112,8 +112,8 @@ input[type=range]{accent-color:var(--accent)}
 
   <!-- PROGRAMM -->
   <section id="v-programm" class="view">
-    <h2>30-Tage-Programm</h2>
-    <p>Vier Stufen: erst Gegenstände, dann Orte, dann Bewegung und Szenen, zum Schluss deine eigenen Zukunftsbilder. Jeder Tag ist jederzeit spielbar.</p>
+    <h2>90-Tage-Programm</h2>
+    <p>Drei Runden mit je 30 Tagen. Jede Runde hat vier Stufen: Gegenstände, Orte, Bewegung und Szenen, zum Schluss deine eigenen Zukunftsbilder. Runde 2 und 3 bringen neue Motive und werden schrittweise anspruchsvoller. Jeder Tag ist jederzeit spielbar.</p>
     <div id="dayGrid"></div>
   </section>
 
@@ -434,6 +434,445 @@ const DAYS = [
   ["Lass die Szene langsam ausblenden, wie am Ende eines Films.",12]]}
 ];
 
+// ---------- Runde 2 und 3: gleicher Aufbau, neue Motive, jeweils etwas schwerer ----------
+const ROUNDS = {1:"Runde 1 · Grundlagen",2:"Runde 2 · Vertiefen",3:"Runde 3 · Meistern"};
+const DAYS2 = [
+ // Stufe 1
+ {t:"Die Birne",ph:1,s:[
+  ["Vor dir liegt eine grüne Birne. Sieh ihre Form, oben schmal, unten rund.",8],
+  ["Nimm sie in die Hand und dreh sie langsam einmal ganz herum.",12],
+  ["Entdecke kleine braune Punkte und eine Druckstelle auf der Schale.",10],
+  ["Schneide sie der Länge nach durch. Sieh das Kerngehäuse und die kleinen Kerne.",12],
+  ["Der Saft läuft dir über die Finger. Riech den süßen Duft.",10],
+  ["Beiß in eine Hälfte. Weich, saftig, körnig auf der Zunge.",12]]},
+ {t:"Das Ei",ph:1,s:[
+  ["Du hältst ein rohes Ei in der Hand. Spür die glatte, kühle Schale.",8],
+  ["Klopf es am Rand einer heißen Pfanne auf. Hör das kurze Knacken.",10],
+  ["Lass es in die Pfanne gleiten. Das Eiweiß zischt und wird an den Rändern weiß.",12],
+  ["Sieh zu, wie das Weiße von außen nach innen fest wird.",12],
+  ["Das Eigelb glänzt in der Mitte, kräftig orange.",10],
+  ["Streu etwas Salz darüber und riech den Duft von gebratenem Ei.",10]]},
+ {t:"Die Orange",ph:1,s:[
+  ["Vor dir liegt eine Orange. Leuchtend, mit vielen kleinen Poren.",8],
+  ["Bohr den Daumen in die Schale. Ein feiner Sprühnebel spritzt heraus.",10],
+  ["Schäl sie langsam rundherum. Riech, wie der Duft den Raum füllt.",12],
+  ["Zieh die weißen Fäden ab und teile die Orange in Spalten.",12],
+  ["Halt eine Spalte gegen das Licht. Sieh die kleinen Saftkammern.",10],
+  ["Steck sie in den Mund. Süß, frisch, ein bisschen säuerlich.",12]]},
+ {t:"Schlüssel im Schloss",ph:1,s:[
+  ["Du stehst vor einer alten Holztür mit einem Schloss aus Messing.",8],
+  ["In deiner Hand liegt ein schwerer, alter Schlüssel.",10],
+  ["Steck ihn ins Schloss. Spür, wie er Stück für Stück hineingleitet.",10],
+  ["Dreh ihn langsam. Spür den Widerstand und dann das Klicken.",12],
+  ["Drück die Klinke herunter. Die Tür knarrt beim Öffnen.",10],
+  ["Was liegt hinter der Tür? Lass dich überraschen.",15]]},
+ {t:"Ein Glas Wasser",ph:1,s:[
+  ["Vor dir steht ein leeres Glas auf dem Tisch.",8],
+  ["Gieß langsam Wasser hinein. Hör das Plätschern, sieh die kleinen Bläschen.",12],
+  ["Lass zwei Eiswürfel hineinfallen. Sie klirren und tanzen an der Oberfläche.",10],
+  ["Außen bildet sich ein feiner Beschlag. Fahr mit dem Finger eine Spur hinein.",12],
+  ["Halt das Glas ins Licht. Sieh, wie es Lichtflecken auf den Tisch wirft.",10],
+  ["Trink einen Schluck. Spür die Kälte, die nach unten wandert.",10]]},
+ {t:"Der Verwandlungswürfel",ph:1,s:[
+  ["Ein Würfel aus hellem Holz liegt auf deiner Hand. Spür die Maserung.",8],
+  ["Jetzt wird er zu Glas. Durchsichtig, kühl, glatt.",12],
+  ["Jetzt zu Eis. Er wird kalt und nass, ein Tropfen läuft dir über die Hand.",12],
+  ["Jetzt zu Gold. Plötzlich ist er sehr schwer und glänzt warm.",12],
+  ["Jetzt zu Samt. Weich und leicht, du kannst ihn ein wenig drücken.",12],
+  ["Wähle selbst ein letztes Material. Wie fühlt es sich an?",15]]},
+ {t:"Die Rose",ph:1,s:[
+  ["Vor dir steht eine geschlossene Rosenknospe in einer Vase.",8],
+  ["Berühr ein Blatt am Stiel. Spür die gezackte Kante.",10],
+  ["Taste vorsichtig nach einem Dorn. Spitz, aber du passt auf.",10],
+  ["Im Zeitraffer öffnet sich die Knospe. Blatt für Blatt.",15],
+  ["Halt die Nase in die offene Blüte. Atme den Duft ein.",12],
+  ["Sieh einen Wassertropfen, der auf einem Blütenblatt glitzert.",12]]},
+ // Stufe 2
+ {t:"Dein Lieblingscafé",ph:2,s:[
+  ["Du öffnest die Tür zu einem gemütlichen Café. Eine Glocke klingelt.",8],
+  ["Riech frisch gemahlenen Kaffee und warmes Gebäck.",10],
+  ["Die Kaffeemaschine zischt, Tassen klirren, leise Gespräche.",12],
+  ["Such dir einen Platz am Fenster. Wie fühlt sich der Stuhl an?",12],
+  ["Dein Getränk kommt. Sieh die Tasse, den Schaum, den Dampf.",12],
+  ["Schau nach draußen. Was passiert auf der Straße?",15]]},
+ {t:"Bahnhof am Morgen",ph:2,s:[
+  ["Du stehst früh morgens auf einem Bahnsteig. Die Luft ist frisch.",8],
+  ["Über dir eine große Anzeigetafel. Lies, wohin die Züge fahren.",12],
+  ["Eine Durchsage hallt durch die Halle.",10],
+  ["Ein Zug fährt ein. Spür den Luftzug, hör die Bremsen.",12],
+  ["Die Türen öffnen sich zischend. Menschen steigen aus.",12],
+  ["Du steigst ein. Wohin fährst du heute?",15]]},
+ {t:"Die alte Bibliothek",ph:2,s:[
+  ["Du betrittst eine alte Bibliothek mit hohen Regalen aus dunklem Holz.",8],
+  ["Es ist ganz still. Nur deine Schritte auf dem Holzboden.",10],
+  ["Riech den Duft von altem Papier und Leder.",10],
+  ["Licht fällt durch hohe Fenster. Staub tanzt in den Strahlen.",12],
+  ["Zieh ein Buch heraus. Spür den Einband, schlag es auf.",12],
+  ["Was steht auf der ersten Seite? Lass die Worte erscheinen.",15]]},
+ {t:"Winterwald",ph:2,s:[
+  ["Du gehst durch einen verschneiten Wald. Der Schnee knirscht unter deinen Stiefeln.",8],
+  ["Die Luft ist eiskalt. Dein Atem bildet kleine Wolken.",10],
+  ["Die Tannen tragen dicke weiße Hauben.",10],
+  ["Ein Ast gibt nach, Schnee rieselt lautlos herab.",12],
+  ["Zieh einen Handschuh aus und nimm Schnee in die Hand. Spür, wie er schmilzt.",12],
+  ["Es ist so still, dass du dein Herz hören kannst.",15]]},
+ {t:"Markt im Süden",ph:2,s:[
+  ["Du schlenderst über einen Markt in einer warmen Stadt am Meer.",8],
+  ["Die Sonne steht hoch, bunte Sonnenschirme spenden Schatten.",10],
+  ["Stände voller Tomaten, Pfirsiche, Oliven und Kräuter.",12],
+  ["Händler rufen, irgendwo spielt Musik.",10],
+  ["Riech Basilikum, frisches Brot und reife Früchte.",12],
+  ["Kauf dir etwas und probier es gleich. Was ist es?",15]]},
+ {t:"Haus am See",ph:2,s:[
+  ["Du sitzt am Abend auf dem Holzsteg vor einem kleinen Haus am See.",8],
+  ["Die Füße hängen ins Wasser. Es ist angenehm kühl.",10],
+  ["Die Sonne geht unter und färbt den Himmel orange und rosa.",12],
+  ["Auf dem Wasser spiegeln sich die Farben.",12],
+  ["Ein Fisch springt, kleine Ringe breiten sich aus.",10],
+  ["Hinter dir im Haus brennt warmes Licht.",12]]},
+ {t:"Sternenhimmel",ph:2,s:[
+  ["Du liegst nachts auf einer Wiese. Das Gras ist weich und ein bisschen feucht.",8],
+  ["Über dir öffnet sich ein Himmel voller Sterne.",12],
+  ["Sieh die Milchstraße wie einen hellen Schleier.",12],
+  ["Eine Sternschnuppe zieht vorbei. Wünsch dir etwas.",12],
+  ["Hör die Grillen und ganz leise den Wind in den Bäumen.",12],
+  ["Spür, wie klein du bist und wie ruhig es in dir wird.",15]]},
+ // Stufe 3
+ {t:"Fahrrad fahren",ph:3,s:[
+  ["Du steigst auf ein Fahrrad. Spür den Lenker in den Händen.",8],
+  ["Tritt in die Pedale. Das Rad rollt los.",10],
+  ["Du fährst einen Weg entlang. Der Fahrtwind streicht über dein Gesicht.",12],
+  ["Es geht bergab. Du wirst schneller, hör das Surren der Reifen.",12],
+  ["Leg dich sanft in eine Kurve.",10],
+  ["Roll langsam aus und halte an. Spür deine warmen Beine.",12]]},
+ {t:"Schwimmen im See",ph:3,s:[
+  ["Du stehst am Ufer eines klaren Sees. Das Wasser glitzert.",8],
+  ["Geh hinein. Spür die Kühle an den Beinen, dann am Bauch.",12],
+  ["Tauch einmal ganz unter. Alles wird still und grünlich.",12],
+  ["Schwimm ein paar Züge. Spür, wie das Wasser an dir vorbeigleitet.",12],
+  ["Dreh dich auf den Rücken und lass dich treiben.",15],
+  ["Über dir der blaue Himmel, die Sonne wärmt dein Gesicht.",12]]},
+ {t:"Tanzen",ph:3,s:[
+  ["Du stehst in einem Raum, Musik beginnt zu spielen. Welche?",8],
+  ["Spür den Rhythmus zuerst nur in den Füßen.",10],
+  ["Lass ihn in die Knie, die Hüften, die Schultern wandern.",12],
+  ["Jetzt bewegst du dich frei. Niemand schaut zu.",15],
+  ["Dreh dich einmal ganz um dich selbst.",10],
+  ["Die Musik wird leiser. Du kommst lächelnd zur Ruhe.",12]]},
+ {t:"Drei Bälle",ph:3,s:[
+  ["In deinen Händen liegen drei bunte Bälle.",8],
+  ["Wirf einen hoch und fang ihn wieder. Sieh die Flugkurve.",10],
+  ["Jetzt zwei, abwechselnd von Hand zu Hand.",12],
+  ["Und jetzt alle drei. Im Kopf gelingt es dir mühelos.",15],
+  ["Werde schneller. Die Farben ziehen Kreise durch die Luft.",12],
+  ["Fang alle drei auf und verbeug dich.",10]]},
+ {t:"Kochen für Freunde",ph:3,s:[
+  ["Deine Küche, gleich kommen Freunde zum Essen.",8],
+  ["Auf dem Herd blubbert ein Topf, im Ofen wird etwas goldbraun.",12],
+  ["Du schneidest Kräuter. Der Duft steigt dir in die Nase.",12],
+  ["Es klingelt. Hör die vertrauten Stimmen an der Tür.",10],
+  ["Ihr sitzt zusammen am Tisch, Teller klappern, alle lachen.",15],
+  ["Jemand sagt: Das schmeckt wunderbar. Wie fühlt sich das an?",12]]},
+ {t:"Drachen steigen lassen",ph:3,s:[
+  ["Du stehst auf einem Hügel. Es ist windig.",8],
+  ["In der Hand hältst du einen bunten Drachen.",10],
+  ["Lauf ein paar Schritte, lass los. Der Wind packt ihn.",12],
+  ["Er steigt höher und höher. Die Schnur zieht an deinen Händen.",12],
+  ["Sieh den Drachen von unten, wie er tanzt und sich dreht.",12],
+  ["Jetzt schau von oben, aus der Sicht des Drachen, auf dich selbst.",15]]},
+ // Stufe 4
+ {t:"Morgen deines Zukunfts-Ichs",ph:4,s:[
+  ["Es ist ein Morgen in deinem Wunschleben. Du wachst ohne Wecker auf.",10],
+  ["Was siehst du als Erstes, wenn du die Augen öffnest?",12],
+  ["Geh in die Küche. Wie sieht sie aus, was frühstückst du?",15],
+  ["Worauf freust du dich heute?",12],
+  ["Wie fühlt sich dein Körper an?",12],
+  ["Nimm dieses Morgengefühl mit in deinen echten Tag.",12]]},
+ {t:"Dein Arbeitsplatz",ph:4,s:[
+  ["Stell dir den Ort vor, an dem du in Zukunft gern arbeitest.",10],
+  ["Ist es drinnen oder draußen? Wie ist das Licht?",12],
+  ["Was liegt vor dir? Woran arbeitest du gerade?",15],
+  ["Wer arbeitet mit dir? Wie redet ihr miteinander?",15],
+  ["Etwas gelingt dir richtig gut. Spür die Zufriedenheit.",15],
+  ["Wie beendest du diesen Arbeitstag?",12]]},
+ {t:"Ein gutes Gespräch",ph:4,s:[
+  ["Denk an ein Gespräch, das dir bevorsteht oder das du dir wünschst.",10],
+  ["Sieh den Ort und die Person dir gegenüber.",12],
+  ["Du sprichst ruhig und klar. Hör deine eigene Stimme.",15],
+  ["Dein Gegenüber hört zu und nickt.",12],
+  ["Das Gespräch nimmt eine gute Wendung.",15],
+  ["Ihr verabschiedet euch. Wie fühlst du dich?",12]]},
+ {t:"Ein Brief aus der Zukunft",ph:4,s:[
+  ["Im Briefkasten liegt ein Brief. Die Handschrift ist deine eigene.",10],
+  ["Er ist von dir, drei Jahre in der Zukunft.",10],
+  ["Öffne ihn. Sieh das Papier, die Zeilen.",12],
+  ["Lies den ersten Satz. Was schreibst du dir?",15],
+  ["Was erzählt dein Zukunfts-Ich über sein Leben?",15],
+  ["Und welchen Rat gibt es dir für heute?",15]]},
+ {t:"Das Hindernis als Ding",ph:4,s:[
+  ["Denk an ein Hindernis, das dich gerade bremst.",10],
+  ["Gib ihm eine Form. Ein Stein, eine Wand, ein Nebel?",15],
+  ["Wie groß ist es? Welche Farbe hat es?",12],
+  ["Geh näher heran. Es ist kleiner, als es von weitem aussah.",12],
+  ["Finde einen Weg: darüber, daran vorbei oder hindurch.",15],
+  ["Schau zurück. Das Hindernis liegt hinter dir.",12]]},
+ {t:"Wenn-dann im Alltag",ph:4,s:[
+  ["Denk an eine Situation, in der du oft in alte Muster fällst.",10],
+  ["Sieh sie genau vor dir: Ort, Uhrzeit, wer dabei ist.",15],
+  ["Der Moment kommt, in dem du sonst ausweichst.",12],
+  ["Diesmal tust du das, was du dir vorgenommen hast.",15],
+  ["Spiel die Szene noch einmal durch. Es geht schon leichter.",15],
+  ["Und ein drittes Mal. Jetzt fühlt es sich selbstverständlich an.",15]]},
+ {t:"Dankbarkeit",ph:4,s:[
+  ["Stell dir vor, ein großer Wunsch hat sich erfüllt.",10],
+  ["Du sitzt ruhig da und denkst zurück.",12],
+  ["Wem bist du dankbar für die Hilfe auf dem Weg?",15],
+  ["Sieh diese Menschen vor dir. Sag ihnen danke.",15],
+  ["Und sag auch dir selbst danke fürs Dranbleiben.",12],
+  ["Spür die Wärme der Dankbarkeit in der Brust.",15]]},
+ {t:"Deine Stärken",ph:4,s:[
+  ["Denk an eine Situation, in der du richtig gut warst.",10],
+  ["Sieh sie noch einmal ganz genau.",12],
+  ["Welche Stärke hast du da gezeigt?",12],
+  ["Gib dieser Stärke eine Farbe oder ein Licht.",12],
+  ["Lass das Licht in dir größer werden.",15],
+  ["Nimm es mit in eine Situation, die vor dir liegt.",15]]},
+ {t:"Ein Jahr im Zeitraffer",ph:4,s:[
+  ["Du sitzt auf einer Bank und siehst ein Jahr deines Lebens im Zeitraffer.",10],
+  ["Frühling: Was beginnst du?",12],
+  ["Sommer: Was wächst?",12],
+  ["Herbst: Was erntest du?",12],
+  ["Winter: Worauf blickst du zufrieden zurück?",15],
+  ["Halte den schönsten Moment dieses Jahres an wie ein Standbild.",15]]},
+ {t:"Der Film deines Monats",ph:4,s:[
+  ["Du sitzt in einem Kino. Gleich läuft der Film deines nächsten Monats.",10],
+  ["Das Licht geht aus, der Vorhang öffnet sich.",10],
+  ["Die erste Szene: Du startest in den Monat. Was tust du?",15],
+  ["Die Mitte: Ein Hindernis taucht auf, und du meisterst es.",15],
+  ["Das Ende: Was hast du geschafft? Wie siehst du aus?",15],
+  ["Der Abspann läuft. Und die Hauptrolle spielst du.",12]]}
+];
+const DAYS3 = [
+ // Stufe 1
+ {t:"Alle Perspektiven",ph:1,s:[
+  ["Stell dir eine Tasse vor. Erst von vorn.",8],
+  ["Jetzt von oben. Sieh den Rand als Kreis.",10],
+  ["Jetzt von unten, durch den Tisch hindurch.",12],
+  ["Schrumpf dich und steh in der Tasse. Wie hoch sind die Wände?",15],
+  ["Geh mit der Nase ganz nah an die Glasur. Jede Unebenheit wird sichtbar.",15],
+  ["Jetzt alle Ansichten auf einmal, so gut es geht.",15]]},
+ {t:"Zwei Dinge gleichzeitig",ph:1,s:[
+  ["Links von dir ein roter Apfel, rechts eine gelbe Banane.",8],
+  ["Halte beide gleichzeitig scharf vor deinem inneren Auge.",15],
+  ["Dreh den Apfel, während die Banane stillliegt.",12],
+  ["Jetzt schäl die Banane, während der Apfel sich weiterdreht.",15],
+  ["Tausch die Farben: ein gelber Apfel, eine rote Banane.",12],
+  ["Und zurück. Beide wieder in ihrer echten Farbe.",10]]},
+ {t:"Aus der Erinnerung",ph:1,s:[
+  ["Denk an deine Lieblingsschuhe. Ohne hinzuschauen.",8],
+  ["Welche Farbe genau? Welche Nähte, welches Logo?",15],
+  ["Dreh einen Schuh um. Wie sieht die Sohle aus, wo ist sie abgelaufen?",15],
+  ["Wie riecht das Innere?",10],
+  ["Zieh ihn an. Spür, wo er drückt und wo er weich ist.",12],
+  ["Prüf nach der Übung, wie genau dein Bild war.",8]]},
+ {t:"Reine Farben",ph:1,s:[
+  ["Vor deinem inneren Auge breitet sich ein tiefes Blau aus. Ohne Form.",10],
+  ["Lass es langsam zu Türkis werden.",12],
+  ["Dann zu Grün wie frisches Gras.",12],
+  ["Dann zu warmem Gelb, wie Sonnenlicht.",12],
+  ["Dann zu Orange und schließlich zu tiefem Rot.",12],
+  ["Wähle deine Lieblingsfarbe und lass sie den ganzen Raum füllen.",15]]},
+ {t:"Klänge sehen",ph:1,s:[
+  ["Stell dir das Läuten einer Glocke vor. Hör es ganz deutlich.",8],
+  ["Welche Form hätte dieser Klang? Lass ihn sichtbar werden.",15],
+  ["Jetzt das Brummen eines tiefen Basses. Welche Farbe hat er?",15],
+  ["Jetzt Vogelgezwitscher. Wie bewegt es sich im Raum?",15],
+  ["Jetzt Stille. Wie sieht Stille aus?",15],
+  ["Lass alle Klänge zusammen ein Bild malen.",15]]},
+ {t:"Schokolade",ph:1,s:[
+  ["Vor dir liegt ein Stück dunkle Schokolade.",8],
+  ["Brich es ab. Hör das helle Knacken.",10],
+  ["Riech daran. Herb, süß, ein wenig nach Kaffee.",10],
+  ["Leg es auf die Zunge, aber kau nicht.",10],
+  ["Spür, wie es ganz langsam schmilzt und sich verteilt.",15],
+  ["Welche Geschmäcker kommen nacheinander?",15]]},
+ {t:"Die Kerze brennt herunter",ph:1,s:[
+  ["Eine neue, lange Kerze wird angezündet.",8],
+  ["Jetzt läuft die Zeit schneller. Die Kerze wird kürzer.",12],
+  ["Wachs läuft an den Seiten herab und bildet Muster.",12],
+  ["Die Flamme flackert, das Licht im Raum verändert sich.",12],
+  ["Nur noch ein kleiner Stummel bleibt.",12],
+  ["Die Flamme geht aus. Ein letzter Rauchfaden steigt auf.",12]]},
+ // Stufe 2
+ {t:"Dein Gedächtnispalast",ph:2,s:[
+  ["Du stehst an deiner Wohnungstür. Heute legst du an fünf Stellen etwas ab.",10],
+  ["Erste Station, der Flur: ein riesiger Apfel blockiert den Weg.",12],
+  ["Zweite Station, die Küche: Auf dem Herd sitzt eine Katze mit Hut.",12],
+  ["Dritte Station, das Bad: Die Badewanne ist voller Luftballons.",12],
+  ["Vierte Station, das Wohnzimmer: Auf dem Sofa liegt ein Goldbarren.",12],
+  ["Fünfte Station, das Schlafzimmer: Über dem Bett hängt ein Regenbogen.",12],
+  ["Geh den Weg noch einmal ab und sag dir alle fünf Bilder auf.",20]]},
+ {t:"Stadt bei Nacht",ph:2,s:[
+  ["Du stehst auf einem hohen Dach. Unter dir liegt eine Stadt bei Nacht.",8],
+  ["Tausende Lichter, Fenster, Straßenlaternen.",12],
+  ["Autos ziehen als rote und weiße Lichtbänder durch die Straßen.",12],
+  ["Hör das ferne Rauschen der Stadt.",10],
+  ["Such dir ein einzelnes Fenster aus und zoom heran. Was passiert dort?",15],
+  ["Zoom wieder heraus. Die ganze Stadt pulsiert.",12]]},
+ {t:"Unter Wasser",ph:2,s:[
+  ["Du tauchst in warmes, klares Meer. Du kannst hier mühelos atmen.",8],
+  ["Unter dir ein Korallenriff in allen Farben.",12],
+  ["Ein Schwarm silberner Fische zieht an dir vorbei.",12],
+  ["Eine Schildkröte gleitet ruhig durchs Blau.",12],
+  ["Sonnenstrahlen fallen in Bändern durch das Wasser.",12],
+  ["Hör nur das gedämpfte Rauschen und deinen Atem.",15]]},
+ {t:"Gewitter auf der Veranda",ph:2,s:[
+  ["Du sitzt geschützt auf einer überdachten Veranda. Die Luft ist schwül.",8],
+  ["Der Himmel wird dunkel, Wind kommt auf.",10],
+  ["Die ersten dicken Tropfen fallen. Riech den Regen auf warmem Boden.",12],
+  ["Ein Blitz erhellt alles. Zähl bis zum Donner.",12],
+  ["Der Regen prasselt laut aufs Dach.",12],
+  ["Langsam zieht das Gewitter weiter. Die Luft ist frisch und klar.",15]]},
+ {t:"Ein Ort Stein für Stein",ph:2,s:[
+  ["Du baust heute einen Ort ganz von vorn. Erst nur ein leerer Boden.",10],
+  ["Setz die erste Wand. Aus welchem Material?",12],
+  ["Füg Fenster ein. Wie viel Licht fällt herein?",12],
+  ["Stell drei Möbelstücke hinein, die dir gefallen.",15],
+  ["Füg einen Geruch und ein Geräusch hinzu.",12],
+  ["Geh hinein und setz dich. Dieser Ort gehört dir.",15]]},
+ {t:"Ein Ort, drei Jahreszeiten",ph:2,s:[
+  ["Du stehst unter einem großen Baum auf einer Wiese. Es ist Frühling.",8],
+  ["Hellgrüne Blätter, Blüten, Vogelgesang.",12],
+  ["Jetzt Sommer: dichtes Laub, Schatten, Hitze, Grillen.",12],
+  ["Jetzt Herbst: goldene und rote Blätter, die um dich herum fallen.",12],
+  ["Jetzt Winter: kahle Äste, Raureif, klirrende Stille.",12],
+  ["Lass die Jahreszeiten noch einmal schnell durchlaufen.",15]]},
+ {t:"Zugfahrt",ph:2,s:[
+  ["Du sitzt im Zug an einem großen Fenster.",8],
+  ["Draußen ziehen Felder vorbei, dann ein Fluss.",12],
+  ["Der Zug fährt durch einen Tunnel. Kurz ist alles dunkel.",10],
+  ["Danach Berge, mit Schnee auf den Gipfeln.",12],
+  ["Spür das leichte Schaukeln und das Rattern der Schienen.",12],
+  ["Der Zug wird langsamer. Wo kommst du an?",15]]},
+ // Stufe 3
+ {t:"Perfekte Bewegung",ph:3,s:[
+  ["Wähle eine Bewegung, die du verbessern willst. Ein Sport, ein Griff, ein Ablauf.",10],
+  ["Sieh sie zuerst von außen, wie in einem Video.",15],
+  ["Jetzt aus deinen eigenen Augen. Spür jeden Muskel.",15],
+  ["Spiel sie in Zeitlupe durch. Jeder Schritt ist sauber.",15],
+  ["Jetzt in normalem Tempo. Fließend und sicher.",15],
+  ["Wiederhole sie noch zweimal fehlerfrei.",20]]},
+ {t:"Eine Rede halten",ph:3,s:[
+  ["Du stehst hinter einer Bühne. Gleich bist du dran.",8],
+  ["Spür die Aufregung und atme ruhig dagegen an.",12],
+  ["Du gehst hinaus. Licht, viele Gesichter.",12],
+  ["Du beginnst zu sprechen. Deine Stimme ist klar und fest.",15],
+  ["Die Leute hören zu, einige nicken.",12],
+  ["Du endest. Applaus. Wie fühlt sich das an?",15]]},
+ {t:"Ein vertrautes Gesicht",ph:3,s:[
+  ["Denk an einen Menschen, den du gern hast.",8],
+  ["Sieh sein Gesicht. Zuerst die Augen. Welche Farbe genau?",15],
+  ["Die Nase, der Mund, die Haare.",12],
+  ["Jetzt lacht dieser Mensch. Wie verändert sich das Gesicht?",15],
+  ["Hör die Stimme, die deinen Namen sagt.",12],
+  ["Spür die Verbundenheit zu diesem Menschen.",15]]},
+ {t:"Der Spiegel",ph:3,s:[
+  ["Du stehst vor einem großen Spiegel.",8],
+  ["Sieh dich selbst. Deine Haltung, dein Gesicht.",12],
+  ["Jetzt richtest du dich auf. Die Schultern gehen zurück.",12],
+  ["Dein Blick wird klarer und zuversichtlicher.",12],
+  ["Sieh dir in die Augen und nicke dir zu.",12],
+  ["So sieht jemand aus, der seinen Weg geht.",15]]},
+ {t:"Schnitt für Schnitt",ph:3,s:[
+  ["Heute schneidest du wie ein Regisseur. Erste Szene: ein Strand.",8],
+  ["Schnitt: ein verschneiter Berggipfel.",8],
+  ["Schnitt: eine laute Großstadt.",8],
+  ["Schnitt: eine stille Kirche.",8],
+  ["Schnitt: dein eigenes Bett.",8],
+  ["Jetzt noch einmal alle Szenen, jede klar und sofort da.",20]]},
+ {t:"Rückwärts abspielen",ph:3,s:[
+  ["Ein Glas fällt vom Tisch und zerspringt auf dem Boden.",8],
+  ["Spul jetzt zurück. Die Scherben fliegen zusammen.",12],
+  ["Das Glas fügt sich zusammen und springt nach oben.",12],
+  ["Es landet heil auf dem Tisch.",10],
+  ["Jetzt ein Sandschloss, das von einer Welle weggespült wird.",12],
+  ["Und zurück: Der Sand baut das Schloss wieder auf.",15]]},
+ // Stufe 4
+ {t:"Dein Ziel in drei Szenen",ph:4,s:[
+  ["Wähle ein Ziel, das dir wirklich wichtig ist.",10],
+  ["Erste Szene: der Anfang. Wo stehst du, was tust du als Erstes?",15],
+  ["Zweite Szene: die Mitte. Du arbeitest dran, es kostet Kraft.",15],
+  ["Dritte Szene: das Ziel ist erreicht.",15],
+  ["Spiel alle drei Szenen hintereinander wie einen Film.",20],
+  ["Welche Szene war am stärksten? Merk sie dir.",12]]},
+ {t:"Der zähe Moment",ph:4,s:[
+  ["Stell dir den Moment vor, in dem du aufgeben möchtest.",10],
+  ["Wo bist du? Wie fühlt sich die Müdigkeit an?",12],
+  ["Hör den Gedanken, der dir sagt: Lass es.",12],
+  ["Jetzt erinnerst du dich, warum du angefangen hast.",15],
+  ["Du machst einen kleinen Schritt weiter. Und noch einen.",15],
+  ["Spür den Stolz, nicht aufgegeben zu haben.",15]]},
+ {t:"Ein Rückschlag",ph:4,s:[
+  ["Etwas geht schief, das du nicht beeinflussen konntest.",10],
+  ["Sieh die Situation ruhig von außen an.",12],
+  ["Atme. Der erste Ärger darf da sein und wieder gehen.",15],
+  ["Frag dich: Was kann ich jetzt tun?",12],
+  ["Sieh dich, wie du einen neuen Weg wählst.",15],
+  ["Ein paar Wochen später: Du bist trotzdem angekommen.",15]]},
+ {t:"Gefühl auf Abruf",ph:4,s:[
+  ["Erinnere dich an einen Moment voller Zuversicht.",10],
+  ["Sieh ihn klar, hör ihn, spür ihn.",15],
+  ["Lass das Gefühl so stark werden, wie es geht.",15],
+  ["Auf dem Höhepunkt drückst du Daumen und Zeigefinger sanft zusammen.",10],
+  ["Lös die Finger und atme. Drück sie noch einmal und hol das Gefühl zurück.",15],
+  ["Diesen Anker kannst du ab jetzt im Alltag nutzen.",10]]},
+ {t:"Rat vom Zukunfts-Ich",ph:4,s:[
+  ["Du gehst wieder zur Bank, auf der dein Zukunfts-Ich sitzt.",10],
+  ["Es lächelt dich an, als hätte es dich erwartet.",12],
+  ["Erzähl ihm, woran du gerade arbeitest.",15],
+  ["Frag es: Was soll ich als Nächstes tun?",12],
+  ["Hör zu, ohne zu bewerten.",15],
+  ["Es gibt dir etwas mit, einen Gegenstand. Was ist es?",15]]},
+ {t:"Ein perfekter Tag",ph:4,s:[
+  ["Heute erlebst du einen ganzen perfekten Tag im Zeitraffer.",10],
+  ["Morgens: Wie startest du?",12],
+  ["Mittags: Woran arbeitest du, mit wem?",15],
+  ["Nachmittags: Was macht dir Freude?",15],
+  ["Abends: Mit wem verbringst du die Zeit?",15],
+  ["Vor dem Einschlafen: Wofür bist du dankbar?",15]]},
+ {t:"Gemeinsam feiern",ph:4,s:[
+  ["Ein großes Ziel ist erreicht, und du feierst mit den Menschen, die dir wichtig sind.",10],
+  ["Wo seid ihr? Sieh den Raum, die Dekoration, das Licht.",12],
+  ["Hör die Musik und das Lachen.",12],
+  ["Jemand hebt das Glas auf dich.",12],
+  ["Sieh die stolzen Gesichter.",12],
+  ["Spür, wie sehr sich der Weg gelohnt hat.",15]]},
+ {t:"Rückblick",ph:4,s:[
+  ["Denk zurück an deinen ersten Tag mit dem Apfel.",10],
+  ["Wie unscharf waren die Bilder damals?",12],
+  ["Und wie klar sind sie heute?",12],
+  ["Welche Übung hat dir am meisten gebracht?",15],
+  ["Spür, was du dir erarbeitet hast.",15],
+  ["Diese Fähigkeit bleibt. Du kannst sie jederzeit nutzen.",12]]},
+ {t:"Freie Regie",ph:4,s:[
+  ["Heute führst du allein Regie. Ich gebe dir nur Stichworte.",10],
+  ["Ein Ort.",20],
+  ["Eine Bewegung.",20],
+  ["Ein Mensch.",20],
+  ["Ein Gefühl.",20],
+  ["Ein Ende.",15]]},
+ {t:"Das große Finale",ph:4,s:[
+  ["Das letzte Kopfkino deines Programms. Mach es dir richtig bequem.",10],
+  ["Bau den schönsten Ort, den du in 90 Tagen erschaffen hast.",15],
+  ["Füll ihn mit Farben, Klängen, Düften.",15],
+  ["Jetzt tritt dein Zukunfts-Ich herein. Es bist du.",15],
+  ["Sieh die Hindernisse, die hinter dir liegen, und wie du sie gemeistert hast.",15],
+  ["Spür das Gefühl, angekommen zu sein.",15],
+  ["Der Vorhang schließt sich. Aber dein Kopfkino läuft weiter.",12]]}
+];
+DAYS.forEach(d=>d.r=1); DAYS2.forEach(d=>{d.r=2;DAYS.push(d)}); DAYS3.forEach(d=>{d.r=3;DAYS.push(d)});
+function tagName(i){ const d=DAYS[i]; return `Runde ${d.r} · Tag ${i%30+1}: ${d.t}`; }
+
 const INTRO = [
  ["Mach es dir bequem, im Sitzen oder Liegen, und schließ die Augen.",5],
  ["Atme tief durch die Nase ein … und langsam durch den Mund aus.",7],
@@ -510,12 +949,12 @@ function render(){
 
   const n=nextDay(), tc=document.getElementById("todayCard");
   if(n<0){
-    tc.innerHTML=`<div class="phase-tag">Programm abgeschlossen 🎉</div><div class="big">Alle 30 Tage geschafft</div><p>Wiederhole deine Lieblingstage oder nutze das freie Training. Vergleich deine Lebendigkeit mit Woche 1 im Verlauf.</p>`;
+    tc.innerHTML=`<div class="phase-tag">Programm abgeschlossen 🎉</div><div class="big">Alle 90 Tage geschafft</div><p>Wiederhole deine Lieblingstage oder nutze das freie Training. Vergleich deine Lebendigkeit mit Woche 1 im Verlauf.</p>`;
   }else{
     const d=DAYS[n];
     const doneToday=S.log.some(l=>l.date===todayStr()&&l.day!=null);
-    tc.innerHTML=`<div class="phase-tag">${PHASES[d.ph]}</div>
-      <div class="big">Tag ${n+1}: ${d.t}</div>
+    tc.innerHTML=`<div class="phase-tag">${ROUNDS[d.r]} · ${PHASES[d.ph].replace(/^Stufe \d · /,"")}</div>
+      <div class="big">Tag ${n%30+1}: ${d.t}</div>
       <p>ca. ${estMin(d)} Minuten · Kopfhörer empfohlen</p>
       ${doneToday?'<p style="color:var(--ok);margin-top:8px">✓ Heute schon geübt. Weiter geht es gern auch morgen.</p>':''}
       <div style="height:14px"></div>
@@ -524,19 +963,22 @@ function render(){
 
   // Programm
   let html="";
-  for(const ph of [1,2,3,4]){
-    html+=`<div class="phase-head">${PHASES[ph]}</div><div class="days">`;
-    DAYS.forEach((d,i)=>{ if(d.ph!==ph) return;
-      html+=`<button class="day ${S.done[i]?'done':''} ${i===n?'next':''}" onclick="startDay(${i})" title="${d.t}">${i+1}<small>${S.done[i]?'★'+S.done[i].rating:''}</small></button>`;
-    });
-    html+=`</div>`;
+  for(const r of [1,2,3]){
+    html+=`<h2 style="margin-top:26px">${ROUNDS[r]}</h2>`;
+    for(const ph of [1,2,3,4]){
+      html+=`<div class="phase-head">${PHASES[ph]}</div><div class="days">`;
+      DAYS.forEach((d,i)=>{ if(d.ph!==ph||d.r!==r) return;
+        html+=`<button class="day ${S.done[i]?'done':''} ${i===n?'next':''}" onclick="startDay(${i})" title="${d.t}">${i%30+1}<small>${S.done[i]?'★'+S.done[i].rating:''}</small></button>`;
+      });
+      html+=`</div>`;
+    }
   }
-  html+=`<div class="card" style="margin-top:16px"><h3>Übersicht</h3>${DAYS.map((d,i)=>`<p style="margin:4px 0">${i+1}. ${d.t}</p>`).join("")}</div>`;
+  html+=`<div class="card" style="margin-top:16px"><h3>Übersicht</h3>${DAYS.map((d,i)=>`${i%30===0?`<p style="margin:12px 0 4px;color:var(--accent)">${ROUNDS[d.r]}</p>`:''}<p style="margin:4px 0">${i%30+1}. ${d.t}</p>`).join("")}</div>`;
   document.getElementById("dayGrid").innerHTML=html;
 
   // Verlauf
   const last=S.log.slice(-14);
-  document.getElementById("bars").innerHTML=last.length?last.map(l=>`<div style="height:${l.rating*20}%"><span>${l.day!=null?l.day+1:'F'}</span></div>`).join(""):'<p>Noch keine Übungen.</p>';
+  document.getElementById("bars").innerHTML=last.length?last.map(l=>`<div style="height:${l.rating*20}%"><span>${l.day!=null?l.day%30+1:'F'}</span></div>`).join(""):'<p>Noch keine Übungen.</p>';
   const notes=S.log.slice().reverse();
   document.getElementById("logList").innerHTML=notes.length?notes.map(l=>`<div class="log"><b>${new Date(l.date).toLocaleDateString("de-DE")} · ${l.title}</b> · ${"★".repeat(l.rating)}${l.note?`<p style="margin-top:4px">${esc(l.note)}</p>`:''}</div>`).join(""):'<p>Hier erscheinen deine Notizen nach den Übungen.</p>';
 }
@@ -629,8 +1071,8 @@ function stopSound(){
 // ---------- Session ----------
 let sess=null, wakeLock=null;
 async function lockScreen(){ try{ wakeLock=await navigator.wakeLock?.request("screen"); }catch(e){} }
-function startDay(i){ const d=DAYS[i]; run({day:i,title:`Tag ${i+1}: ${d.t}`,steps:buildSession(d.s)}); }
-function startRandom(){ const pool=DAYS.slice(0,21); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s)}); }
+function startDay(i){ const d=DAYS[i]; run({day:i,title:tagName(i),steps:buildSession(d.s)}); }
+function startRandom(){ const pool=DAYS.filter(d=>d.ph<4); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s)}); }
 const SPRINT_OBJ=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
 function sprintSteps(o){ return [
     ["Augen zu. Ein tiefer Atemzug.",4],
