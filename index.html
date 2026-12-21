@@ -479,6 +479,7 @@ function load(){
 }
 let S = load();
 if(!S.settings.dur) S.settings.dur=10;
+if(!S.settings.naturV1){ S.settings.voice="natur"; S.settings.naturV1=true; }
 function save(){ try{ localStorage.setItem("kopfkino",JSON.stringify(S)); }catch(e){} }
 
 // ---------- Navigation ----------
@@ -543,17 +544,29 @@ function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt
 function estMin(d){ const all=buildSession(d.s); const sec=all.reduce((a,[t,p])=>a+t.length/(12*S.settings.rate)+0.6+p,0); return Math.max(3,Math.round(sec/60)); }
 
 // ---------- Stimme ----------
+// "natur" = aufgenommene Sprecherin Vindemiatrix (Dateien in audio/), sonst Systemstimme
+const NATUR="natur";
 let voices=[];
 function loadVoices(){
-  voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith("de"));
+  voices=("speechSynthesis" in window)?speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith("de")):[];
   const sel=document.getElementById("setVoice");
-  sel.innerHTML=voices.length?voices.map(v=>`<option value="${v.name}">${v.name}</option>`).join(""):'<option value="">Standardstimme</option>';
-  if(S.settings.voice && voices.some(v=>v.name===S.settings.voice)) sel.value=S.settings.voice;
-  else if(voices.length){ const pref=voices.find(v=>/anna|petra|helena|marlene|google/i.test(v.name))||voices[0]; sel.value=pref.name; S.settings.voice=pref.name; }
+  sel.innerHTML=`<option value="${NATUR}">Vindemiatrix (natürlich)</option>`+voices.map(v=>`<option value="${v.name}">${v.name} (System)</option>`).join("");
+  if(!S.settings.voice || (S.settings.voice!==NATUR && !voices.some(v=>v.name===S.settings.voice))) S.settings.voice=NATUR;
+  sel.value=S.settings.voice;
 }
-if("speechSynthesis" in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+loadVoices(); if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=loadVoices;
 
-function speak(text,cb){
+// Dateiname einer Aufnahme: FNV-1a über den Satz (gleiche Rechnung wie im Aufnahme-Skript)
+function satzId(text){ let h=0x811c9dc5; for(let i=0;i<text.length;i++){ h^=text.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h.toString(16).padStart(8,"0"); }
+const player=new Audio(); player.preload="auto";
+let playerFrei=false;
+function playerFreischalten(text){
+  // iOS: Audio muss einmal direkt im Tipp gestartet werden
+  if(playerFrei) return;
+  try{ player.muted=true; player.src="audio/"+satzId(text)+".mp3"; const pr=player.play(); if(pr) pr.then(()=>{player.pause();player.muted=false;playerFrei=true;}).catch(()=>{player.muted=false;}); }catch(e){ player.muted=false; }
+}
+function stopPlayer(){ try{ player.pause(); player.onended=player.onerror=null; }catch(e){} }
+function speakSystem(text,cb){
   if(!("speechSynthesis" in window)){ setTimeout(cb,text.length*70); return; }
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(text);
@@ -564,7 +577,20 @@ function speak(text,cb){
   u.onend=fin; u.onerror=fin;
   speechSynthesis.speak(u);
 }
-function testVoice(){ speak("Hallo. Ich begleite dich durch dein Kopfkino.",()=>{}); }
+function speak(text,cb){
+  if(S.settings.voice!==NATUR){ speakSystem(text,cb); return; }
+  stopPlayer();
+  let fired=false; const fin=()=>{ if(fired) return; fired=true; clearTimeout(safety); cb(); };
+  const safety=setTimeout(fin, text.length*150+8000);
+  player.muted=false;
+  player.onended=fin;
+  player.onerror=()=>{ if(fired) return; clearTimeout(safety); fired=true; speakSystem(text,cb); };
+  player.src="audio/"+satzId(text)+".mp3";
+  player.playbackRate=Math.max(0.7,Math.min(1.3,S.settings.rate/0.92));
+  const pr=player.play(); if(pr) pr.catch(()=>{ player.onerror(); });
+}
+const TEST_SATZ="Hallo. Ich begleite dich durch dein Kopfkino.";
+function testVoice(){ speak(TEST_SATZ,()=>{}); playerFrei=true; }
 
 // ---------- Hintergrundklang ----------
 let actx=null, master=null, nodes=[];
@@ -605,18 +631,22 @@ let sess=null, wakeLock=null;
 async function lockScreen(){ try{ wakeLock=await navigator.wakeLock?.request("screen"); }catch(e){} }
 function startDay(i){ const d=DAYS[i]; run({day:i,title:`Tag ${i+1}: ${d.t}`,steps:buildSession(d.s)}); }
 function startRandom(){ const pool=DAYS.slice(0,21); const i=Math.floor(Math.random()*pool.length); run({day:null,title:"Zufall: "+pool[i].t,steps:buildSession(pool[i].s)}); }
-function startQuick(){
-  const objs=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
-  const o=objs[Math.floor(Math.random()*objs.length)];
-  run({day:null,title:"3-Min-Sprint",steps:[
+const SPRINT_OBJ=["eine Banane","eine Schneekugel","ein altes Buch","eine Gitarre","ein Glas Wasser","ein Feuerwerk","eine Katze","eine Sanduhr","ein Lagerfeuer","ein roter Luftballon"];
+function sprintSteps(o){ return [
     ["Augen zu. Ein tiefer Atemzug.",4],
     [`Stell dir ${o} vor.`,8],
     ["Farbe, Form, Größe. So genau wie möglich.",12],
     ["Jetzt ein Geräusch dazu. Und ein Geruch.",12],
     ["Bring Bewegung hinein. Lass etwas passieren.",15],
     ["Verändere eine Sache völlig überraschend.",15],
-    ["Und loslassen. Augen auf.",2]]});
+    ["Und loslassen. Augen auf.",2]]; }
+function startQuick(){
+  const o=SPRINT_OBJ[Math.floor(Math.random()*SPRINT_OBJ.length)];
+  run({day:null,title:"3-Min-Sprint",steps:sprintSteps(o)});
 }
+// Alle Sätze, die die App vorliest (Grundlage für audio/saetze.json)
+function alleSaetze(){ const set=new Set([TEST_SATZ]); const add=a=>a.forEach(([t])=>set.add(t));
+  add(INTRO); add(DEEPEN); add(OUTRO); DAYS.forEach(d=>add(d.s)); SPRINT_OBJ.forEach(o=>add(sprintSteps(o))); return [...set]; }
 function run(o){
   sess={...o,i:0,paused:false,timer:null};
   document.getElementById("sTitle").textContent=o.title;
@@ -626,7 +656,8 @@ function run(o){
   document.getElementById("session").classList.add("on");
   startSound(); lockScreen();
   // iOS: Sprachausgabe muss direkt durch den Tipp freigeschaltet werden
-  if("speechSynthesis" in window){ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); }
+  if(S.settings.voice===NATUR) playerFreischalten(o.steps[0][0]);
+  else if("speechSynthesis" in window){ const u=new SpeechSynthesisUtterance(" "); u.volume=0; speechSynthesis.speak(u); }
   setTimeout(step,1500);
 }
 function step(){
@@ -642,12 +673,13 @@ function togglePause(){
   if(!sess) return;
   sess.paused=!sess.paused;
   document.getElementById("sPause").textContent=sess.paused?"Weiter":"Pause";
-  if(sess.paused){ clearTimeout(sess.timer); speechSynthesis.cancel(); if(actx) actx.suspend(); }
+  if(sess.paused){ clearTimeout(sess.timer); stopPlayer(); if("speechSynthesis" in window) speechSynthesis.cancel(); if(actx) actx.suspend(); }
   else{ if(actx) actx.resume(); step(); }
 }
 function stopSession(early){
   if(sess) clearTimeout(sess.timer);
   if("speechSynthesis" in window) speechSynthesis.cancel();
+  stopPlayer();
   stopSound();
   try{ wakeLock?.release(); }catch(e){}
   document.getElementById("session").classList.remove("on");
